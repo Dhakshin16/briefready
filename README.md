@@ -16,6 +16,7 @@ BriefReady separates what the client actually said (**Confirmed**) from vague wo
 | Assumptions | Silently filled in, or banned | **Assumption register** — each one needs the client's approval, which itself must be quoted |
 | Trust | The AI decides | **The AI proposes, code decides**: quotes are verified in the browser; failed claims are downgraded and logged |
 | No AI available | Breaks | **Deterministic engine** still produces the full review |
+| Input | One clean message | **Whole WhatsApp chat exports** (Android and iPhone): only the client's own words count as evidence, the freelancer's messages and everyone's names never reach the AI, and a later message (“Actually 8 pages bana do”, 14 Dec) replaces an earlier one (“5 pages”, 12 Dec) with both dates shown. Voice notes, images and deleted messages are flagged. |
 | Contradictions | Picks one of the two statements | **Contradiction detector** pairs both verified quotes (“5 pages” ↔ “8 pages bana do”, “login nahi chahiye” ↔ “booking history”) and asks before any price |
 
 ## Try it
@@ -26,7 +27,8 @@ BriefReady separates what the client actually said (**Confirmed**) from vague wo
 4. Open **Draft brief** / **Deliverables checklist** / **Client message** — edit and copy.
 5. Press **Fill a sample reply** → **Update the brief from this reply** to see answers and approvals move to Confirmed.
 6. Turn on **Firewall test** to plant fake AI claims and watch the quote check reject them.
-7. Click the *Contradictions · Hinglish* sample (or open `?demo=conflicts&stage=review`) and reply `1. 8 pages` / `2. Add login` to settle them.
+7. Click *WhatsApp chat (3 days)* (or open `?demo=chat&stage=review`): the freelancer's messages are greyed out, the page count change is shown as a timeline, and the voice note is flagged. Switch “The client is” to the other person to re-read the chat from their side.
+8. Click the *Contradictions · Hinglish* sample (or open `?demo=conflicts&stage=review`) and reply `1. 8 pages` / `2. Add login` to settle them.
 
 ## Architecture
 
@@ -51,7 +53,7 @@ paste ─► redact PII ─► rules pre-scan ─┐
 ## Evaluation (BriefBench)
 
 `npm run bench` runs a hand-labelled set (56% code-mixed) plus 10 planted fake AI claims and writes [`bench/RESULTS.md`](bench/RESULTS.md).
-Held-out set (never used for tuning): quote validity 100%, 0 PII leaks, 96.2% checklist-decision accuracy (94.3% on first run). Stress set of 18 hard requests: 52.6% → 98.2% after the 20 Dec self-audit. Contradiction detector, 16 unseen cases: 85.7% precision, 75% recall. Every miss is listed in the results file.
+Held-out set (never used for tuning): quote validity 100%, 0 PII leaks, 96.2% checklist-decision accuracy (94.3% on first run). Stress set of 18 hard requests: 52.6% → 98.2% after the 20 Dec self-audit. Contradiction detector, 16 unseen cases: 85.7% precision, 75% recall. WhatsApp chats, 8 unseen exports: client guessed 8/8, 0 pieces of evidence taken from the freelancer, 0 names sent to the AI. Every miss is listed in the results file.
 
 ## Run locally
 

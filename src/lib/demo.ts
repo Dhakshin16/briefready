@@ -6,7 +6,7 @@ import { makeAssumption } from "@/lib/engine/assumptions";
 import { clientMessage } from "@/lib/engine/brief";
 import { reconcile } from "@/lib/engine/reconcile";
 import { mergeAi } from "@/lib/engine/merge";
-import { plantedFakes, privacyScan } from "@/lib/pipeline";
+import { plantedFakes, prepareInput, privacyScan } from "@/lib/pipeline";
 import { SAMPLES } from "@/lib/samples";
 
 const SAFE = ["revisions", "acceptance", "hosting", "formats", "refresh", "video_format", "f:online_order"];
@@ -15,10 +15,11 @@ export function buildDemo(sampleId: string, opts: { stage?: string | null; firew
   const sample = SAMPLES.find((x) => x.id === sampleId) ?? SAMPLES[1];
   const text = sample.text;
   const t0 = performance.now();
-  const { redaction } = privacyScan(text);
+  const { input, chat, names } = prepareInput(text);
+  const { redaction } = privacyScan(input, names);
   const first = opts.firewall
-    ? { ...mergeAi(redaction, { projectType: "generic", summary: "", vagueTerms: [], items: plantedFakes(redaction) }), mode: "offline" as const }
-    : analyzeRules(text);
+    ? { ...mergeAi(redaction, { projectType: "generic", summary: "", vagueTerms: [], items: plantedFakes(redaction) }, { chat }), mode: "offline" as const }
+    : analyzeRules(input, { chat });
   if (opts.stage === "review") {
     return {
       text,

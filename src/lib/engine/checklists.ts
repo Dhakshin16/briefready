@@ -559,7 +559,8 @@ export const FEATURES: FeatureDef[] = [
     label: "Online ordering",
     re: /\b(?:online orders?|order online|take orders|ordering|order bhi|order le sake|order kar sake|order pannanum|orders?)\b/i,
     ambiguous: "Ordering is mentioned, but not how: online payment, a WhatsApp message, or an enquiry form?",
-    ambiguousUnless: PAYMENT_RE,
+    // "WhatsApp pe order le lenge" already says how.
+    ambiguousUnless: new RegExp(`${PAYMENT_RE.source}|\\b(?:whats ?app|enquiry form|order form|call (?:us|me|karke))\\b`, "i"),
     question: "How should customers order — pay online on the site, or send the order on WhatsApp / an order form and pay on delivery?",
     options: ["Pay online (UPI/card)", "Order on WhatsApp", "Order form + pay on delivery"],
     assume: "Orders are sent as a WhatsApp message with the cart details; no online payment in this version.",

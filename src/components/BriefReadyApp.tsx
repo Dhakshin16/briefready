@@ -10,7 +10,7 @@ import { makeAssumption } from "@/lib/engine/assumptions";
 import { briefMarkdown, clientMessage, deliverablesChecklist, type MessageLang } from "@/lib/engine/brief";
 import { reconcile, type ReconcileChange } from "@/lib/engine/reconcile";
 import { uid } from "@/lib/engine/text";
-import { privacyScan, runPipeline } from "@/lib/pipeline";
+import { prepareInput, privacyScan, runPipeline } from "@/lib/pipeline";
 import { SAMPLES } from "@/lib/samples";
 import { buildDemo } from "@/lib/demo";
 import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draft } from "@/lib/storage";
@@ -45,6 +45,8 @@ interface Snapshot {
   msgEdited: boolean;
   reply: string;
   changes: ReconcileChange[];
+  /** WhatsApp export: the speaker chosen as the client (default: guessed). */
+  chatClient?: string;
 }
 
 const EMPTY: Snapshot = {
@@ -109,9 +111,19 @@ export default function BriefReadyApp() {
     if (loaded) saveCurrent(s);
   }, [s, loaded]);
 
-  const privacy = useMemo(() => privacyScan(s.text, s.extraPrivate, []), [s.text, s.extraPrivate]);
+  // A pasted WhatsApp export is reduced to the client's own words before anything else.
+  const prepared = useMemo(() => prepareInput(s.text, s.chatClient), [s.text, s.chatClient]);
+  const privateTerms = useMemo(() => [...s.extraPrivate, ...prepared.names], [s.extraPrivate, prepared.names]);
+  const privacy = useMemo(() => privacyScan(prepared.input, privateTerms, []), [prepared.input, privateTerms]);
   const activeHits = privacy.hits.filter((h) => !s.allowValues.includes(h.value));
-  const redactedPreview = useMemo(() => privacyScan(s.text, s.extraPrivate, s.allowValues).redaction.redacted, [s.text, s.extraPrivate, s.allowValues]);
+  const redactedPreview = useMemo(
+    () =>
+      privacyScan(prepared.input, privateTerms, s.allowValues)
+        .redaction.redacted.replace(/[ \t]{2,}/g, " ")
+        .replace(/\n\s*\n+/g, "\n")
+        .trim(),
+    [prepared.input, privateTerms, s.allowValues],
+  );
 
   const analysis = s.result?.analysis ?? null;
   const useAi = s.useAi && aiReady === true;
@@ -138,6 +150,7 @@ export default function BriefReadyApp() {
         extraPrivate: s.extraPrivate,
         allowValues: s.allowValues,
         firewallTest,
+        chatClient: s.chatClient,
       });
       update({
         result: r,
@@ -325,7 +338,7 @@ export default function BriefReadyApp() {
             {SAMPLES.map((x) => (
               <button
                 key={x.id}
-                onClick={() => update({ text: x.text, allowValues: [], extraPrivate: [] })}
+                onClick={() => update({ text: x.text, allowValues: [], extraPrivate: [], chatClient: undefined })}
                 className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
               >
                 {x.label} <span className="text-slate-400">· {x.tag}</span>
@@ -340,7 +353,7 @@ export default function BriefReadyApp() {
                 value={s.text}
                 onChange={(e) => update({ text: e.target.value })}
                 rows={7}
-                maxLength={6000}
+                maxLength={20000}
                 placeholder="e.g. Build a modern website quickly"
                 className="w-full resize-y rounded-xl border border-slate-300 bg-white p-3.5 text-[15px] leading-relaxed text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
@@ -361,8 +374,33 @@ export default function BriefReadyApp() {
                     ))}
                   </select>
                 </label>
-                <span className="text-xs text-slate-400">{s.text.length}/6000</span>
+                <span className="text-xs text-slate-400">{s.text.length}/20000</span>
               </div>
+              {prepared.chat && prepared.parsed && (
+                <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-950">
+                  <p className="font-semibold">💬 WhatsApp chat detected</p>
+                  <p className="mt-0.5 text-xs text-emerald-900">
+                    {prepared.parsed.messages.filter((m) => m.speaker).length} messages from {prepared.parsed.speakers.length} people, {prepared.chat.from} – {prepared.chat.to}.
+                    Only the client&apos;s own words count as evidence. Your messages, names and timestamps are never used as evidence and never sent to the AI.
+                  </p>
+                  <label className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    The client is
+                    <select
+                      aria-label="Which person in the chat is the client"
+                      value={prepared.chat.client}
+                      onChange={(e) => update({ chatClient: e.target.value })}
+                      className="rounded-md border border-emerald-300 bg-white px-2 py-1 text-sm"
+                    >
+                      {prepared.parsed.speakers.map((x) => (
+                        <option key={x.name} value={x.name}>
+                          {x.name} ({x.messages} messages)
+                        </option>
+                      ))}
+                    </select>
+                    {!s.chatClient && <span className="text-emerald-800">(guessed from who is asking for things)</span>}
+                  </label>
+                </div>
+              )}
             </div>
 
             {/* Privacy shield */}
@@ -487,12 +525,18 @@ export default function BriefReadyApp() {
               {/* Original text with evidence */}
               <div className="lg:sticky lg:top-20 lg:self-start">
                 <Card className="p-4">
-                  <h3 className="text-sm font-semibold text-slate-900">Original request</h3>
+                  <h3 className="text-sm font-semibold text-slate-900">{analysis.chat ? "Original chat" : "Original request"}</h3>
                   <p className="mb-2 text-xs text-slate-500">
                     <span className="rounded bg-emerald-100 px-1">green</span> = confirmed evidence,{" "}
                     <span className="rounded bg-amber-100 px-1">amber</span> = unclear,{" "}
                     <span className="underline decoration-rose-500 decoration-wavy">wavy</span> = vague term,{" "}
-                    <span className="rounded bg-slate-800 px-1 text-white">🔒</span> = hidden from AI. Click a highlight to find its item.
+                    <span className="rounded bg-slate-800 px-1 text-white">🔒</span> = hidden from AI
+                    {analysis.chat && (
+                      <>
+                        , <span className="text-slate-400">grey</span> = not {analysis.chat.client}&apos;s words (never evidence)
+                      </>
+                    )}
+                    . Click a highlight to find its item.
                   </p>
                   <div className="max-h-[50vh] overflow-auto rounded-lg bg-slate-50 p-3">
                     <HighlightedText
@@ -500,6 +544,7 @@ export default function BriefReadyApp() {
                       items={analysis.items}
                       vague={analysis.vague}
                       redaction={s.result.redaction}
+                      keep={analysis.chat?.clientSpans}
                       selectedId={selected}
                       onSelect={(id) => {
                         setSelected(id);

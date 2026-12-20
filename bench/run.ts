@@ -9,6 +9,8 @@ import { CASES, PLANTED, type BenchCase } from "./cases";
 import { HELDOUT } from "./heldout";
 import { STRESS } from "./stress";
 import { CONFLICT_CASES } from "./conflicts";
+import { CHAT_CASES } from "./chats";
+import { prepareInput, privacyScan } from "../src/lib/pipeline";
 
 export interface BenchReport {
   cases: number;
@@ -208,7 +210,59 @@ export function runConflicts(): ConflictReport {
   return rep;
 }
 
-export function reportMarkdown(r: BenchReport, h?: BenchReport, st?: BenchReport, cf?: ConflictReport): string {
+export interface ChatReport {
+  cases: number;
+  clientGuessed: number;
+  checks: number;
+  checksOk: number;
+  changesExpected: number;
+  changesFound: number;
+  falseChanges: number;
+  /** Items whose evidence came from someone other than the client: must be 0. */
+  evidenceLeaks: number;
+  /** Speaker names that reached the text sent to the AI: must be 0. */
+  nameLeaks: number;
+  failures: string[];
+}
+
+export function runChats(): ChatReport {
+  const rep: ChatReport = { cases: 0, clientGuessed: 0, checks: 0, checksOk: 0, changesExpected: 0, changesFound: 0, falseChanges: 0, evidenceLeaks: 0, nameLeaks: 0, failures: [] };
+  for (const c of CHAT_CASES) {
+    rep.cases++;
+    const guess = prepareInput(c.text);
+    if (guess.chat?.client === c.client) rep.clientGuessed++;
+    else rep.failures.push(`\`${c.id}\`: guessed client “${guess.chat?.client}”, expected “${c.client}” (scored below with the right client)`);
+    const { input, chat, names } = prepareInput(c.text, c.client);
+    const a = analyzeRules(input, { chat });
+    for (const [slot, want] of Object.entries(c.expect)) {
+      rep.checks++;
+      const item = a.items.find((i) => i.slot === slot && !i.excluded);
+      const ok = (item?.status ?? "missing") === want.status && (!want.has || (item?.evidence?.quote ?? "").includes(want.has));
+      if (ok) rep.checksOk++;
+      else rep.failures.push(`\`${c.id}\`: ${slot} is ${item?.status ?? "missing"} (“${item?.evidence?.quote ?? ""}”), expected ${want.status}${want.has ? ` with “${want.has}”` : ""}`);
+    }
+    const changed = (a.conflicts ?? []).filter((x) => x.kind === "changed").map((x) => x.slot!);
+    rep.changesExpected += c.changed.length;
+    rep.changesFound += c.changed.filter((x) => changed.includes(x)).length;
+    rep.falseChanges += changed.filter((x) => !c.changed.includes(x)).length;
+    for (const x of c.changed.filter((y) => !changed.includes(y))) rep.failures.push(`\`${c.id}\`: missed the change to ${x}`);
+    for (const x of changed.filter((y) => !c.changed.includes(y))) rep.failures.push(`\`${c.id}\`: false change to ${x}`);
+    for (const i of a.items) {
+      const ev = i.evidence;
+      if (!ev || ev.start == null) continue;
+      const inClient = chat!.clientSpans.some((m) => ev.start! >= m.start && ev.end! <= m.end);
+      if (!inClient || c.freelancerOnly.some((f) => ev.quote.includes(f))) {
+        rep.evidenceLeaks++;
+        rep.failures.push(`\`${c.id}\`: evidence “${ev.quote}” is not from the client`);
+      }
+    }
+    const red = privacyScan(input, names).redaction.redacted;
+    for (const n of names) if (new RegExp(`\\b${n}\\b`).test(red)) rep.nameLeaks++;
+  }
+  return rep;
+}
+
+export function reportMarkdown(r: BenchReport, h?: BenchReport, st?: BenchReport, cf?: ConflictReport, ch?: ChatReport): string {
   const p = (x: number) => `${(x * 100).toFixed(1)}%`;
   const ratio = (a: number, b: number) => (b ? p(a / b) : "—");
   const conflictRow = (name: string, x: ConflictReport["sets"]["dev"]) =>
@@ -227,6 +281,22 @@ ${conflictRow("Unseen", cf.sets.unseen)}
 Quotes shown for contradictions that were found word-for-word in the request: **${cf.quotesVerified} of ${cf.quotesTotal}**.
 
 ${cf.failures.length ? `Misses and false alarms (${cf.failures.length}):\n\n${cf.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}`
+    : "";
+  const chats = ch
+    ? `
+## WhatsApp chat exports (20 Dec)
+
+${ch.cases} exported chats (Android and iPhone formats, English, Hinglish, Tanglish), written before their first run and not tuned on. Only the client's own messages may be evidence; a value the client changes in a later message should replace the earlier one.
+
+| Metric | Result |
+|---|---|
+| Client guessed correctly | ${ch.clientGuessed} of ${ch.cases} |
+| Brief checks correct | ${ch.checksOk} of ${ch.checks} |
+| Changes of mind found | ${ch.changesFound} of ${ch.changesExpected} (false changes: ${ch.falseChanges}) |
+| Evidence taken from the freelancer's messages | **${ch.evidenceLeaks}** |
+| Speaker names reaching the AI | **${ch.nameLeaks}** |
+
+${ch.failures.length ? `Misses (${ch.failures.length}):\n\n${ch.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}`
     : "";
   const stress = st
     ? `
@@ -285,5 +355,5 @@ ${r.cases} hand-labelled requests, ${p(r.codeMixedShare)} code-mixed (Hinglish/T
 | Project-type accuracy | — | ${p(r.typeAccuracy)} |
 | Median time per request (rules) | < 10 s end-to-end | ${r.medianMs.toFixed(2)} ms |
 
-${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}${stress}${conflicts}`;
+${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}${stress}${conflicts}${chats}`;
 }

@@ -64,11 +64,30 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
     `_${a.stats.confirmed} confirmed · ${a.stats.unclear} unclear · ${a.stats.missing} missing · language: ${a.language.label} · prepared with BriefReady_`,
   );
   out.push("");
-  out.push("## Original request");
-  out.push(opts.original.split("\n").map((l) => `> ${l}`).join("\n"));
+  if (a.chat) {
+    // A chat export: quote only the client's own messages, with when each was sent.
+    out.push("## Original request (client's messages)");
+    out.push(a.chat.clientSpans.map((m) => `> [${m.when}] ${opts.original.slice(m.start, m.end).replace(/\n/g, " ")}`).join("\n"));
+  } else {
+    out.push("## Original request");
+    out.push(opts.original.split("\n").map((l) => `> ${l}`).join("\n"));
+  }
   out.push("");
-  const open = (a.conflicts ?? []).filter((c) => !c.resolved);
-  const settled = (a.conflicts ?? []).filter((c) => c.resolved && c.answer);
+  const changed = (a.conflicts ?? []).filter((c) => c.kind === "changed");
+  const open = (a.conflicts ?? []).filter((c) => !c.resolved && c.kind !== "changed");
+  const settled = (a.conflicts ?? []).filter((c) => c.resolved && c.answer && c.kind !== "changed");
+  if (a.chat) {
+    out.push("## Source");
+    out.push(
+      `WhatsApp chat, ${a.chat.from} – ${a.chat.to} (${a.chat.days} day${a.chat.days > 1 ? "s" : ""}). Evidence is taken only from the client's ${a.chat.clientMessages} messages; the other ${a.chat.otherMessages} messages are context only.`,
+    );
+    out.push("");
+  }
+  if (changed.length) {
+    out.push("## Changes during the chat (latest message used)");
+    for (const c of changed) out.push(`- **${c.title}:** ~~“${c.a.quote}”~~ (${c.aWhen}) → **“${c.b.quote}”** (${c.bWhen})`);
+    out.push("");
+  }
   if (open.length || settled.length) {
     out.push("## Contradictions in the request");
     for (const c of open) out.push(`- ⚠ **${c.title}:** “${c.a.quote}” ↔ “${c.b.quote}” — to be resolved with the client.`);

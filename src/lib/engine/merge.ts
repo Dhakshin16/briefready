@@ -20,12 +20,13 @@ export interface MergeOptions {
   model?: string;
   /** Force a project type chosen by the user. */
   projectType?: Analysis["projectType"];
+  chat?: Analysis["chat"];
 }
 
 export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}): Analysis {
   const original = red.original;
   const projectType = opts.projectType ?? (ai.projectType !== "generic" ? ai.projectType : undefined);
-  const base = analyzeRules(original, { projectType });
+  const base = analyzeRules(original, { projectType, chat: opts.chat });
   const slotIds = new Set(analysisSlots(base).map((s) => s.id));
   const inSuspicious = (start?: number, end?: number) =>
     start !== undefined && end !== undefined && (base.suspicious ?? []).some((r) => start < r.end && r.start < end);

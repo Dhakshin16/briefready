@@ -117,7 +117,7 @@ export interface ConflictQuote {
 export interface Conflict {
   id: string;
   /** value: two different numbers/dates; exclusion: "not needed" vs something that needs it; scope: e.g. "simple" + many features. */
-  kind: "value" | "exclusion" | "scope";
+  kind: "value" | "exclusion" | "scope" | "changed";
   slot?: string;
   title: string;
   a: ConflictQuote;
@@ -129,6 +129,9 @@ export interface Conflict {
   resolved?: boolean;
   /** The client's exact words that settled it. */
   answer?: string;
+  /** Chat exports: when each quote was sent ("12 Dec, 10:15 am"). "changed" = the later one wins. */
+  aWhen?: string;
+  bWhen?: string;
 }
 
 export interface LanguageMix {
@@ -157,6 +160,8 @@ export interface Analysis {
   mode: "ai" | "offline";
   model?: string;
   warnings: string[];
+  /** Set when the input was a WhatsApp chat export. */
+  chat?: import("./chat").ChatSummary;
   /** Contradictions inside the request, each backed by two verified quotes. */
   conflicts?: Conflict[];
   /** AI claims that failed the quote check (shown in the "firewall log"). */

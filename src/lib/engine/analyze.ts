@@ -10,6 +10,7 @@ import { splitClauses, splitSentences, uid, type Clause } from "./text";
 import { findQuote } from "./verify";
 import { hasDate, hasMoney } from "./patterns";
 import { findConflicts } from "./conflicts";
+import { messageAt, type ChatSummary } from "./chat";
 
 /** A short, word-aligned window of the sentence around a trigger, used as the quote. */
 export function snippet(text: string, sentence: Clause, tStart: number, tEnd: number, maxWords = 12): Clause {
@@ -194,6 +195,8 @@ function resolveVague(text: string, vague: VagueHit[], sentences: Clause[]) {
 
 export interface AnalyzeOptions {
   projectType?: ProjectTypeId;
+  /** For a WhatsApp export: `text` is the client-only text, and this says when each message was sent. */
+  chat?: ChatSummary;
 }
 
 /** Full offline analysis of `text` (pass the ORIGINAL text; offsets refer to it). */
@@ -327,10 +330,43 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
   for (const c of conflicts.filter((x) => x.kind === "value" && x.slot)) {
     const item = items.find((i) => i.slot === c.slot && !i.excluded);
     if (!item) continue;
+    // In a chat, two values in different messages are a change of mind: the later one wins.
+    const ma = opts.chat && messageAt(opts.chat, c.a.start);
+    const mb = opts.chat && messageAt(opts.chat, c.b.start);
+    if (ma && mb && ma !== mb) {
+      const [early, late, ew, lw] = mb.stamp >= ma.stamp ? [c.a, c.b, ma, mb] : [c.b, c.a, mb, ma];
+      Object.assign(c, {
+        kind: "changed",
+        title: c.title.replace(/^Two different /, "").replace(/^./, (x: string) => x.toUpperCase()) + " changed during the chat",
+        a: early,
+        b: late,
+        aWhen: ew.when,
+        bWhen: lw.when,
+        resolved: true,
+        answer: late.quote,
+        why: `The later message (${lw.when}) replaces the earlier one (${ew.when}).`,
+      });
+      item.status = "confirmed";
+      item.reason = `Changed during the chat: “${late.quote}” (${lw.when}) replaces “${early.quote}” (${ew.when}).`;
+      item.detail = late.quote;
+      item.evidence = { quote: late.quote, source: "request", verified: true, start: late.start, end: late.end };
+      item.gloss = roughGloss(late.quote);
+      item.vagueTerms = [];
+      continue;
+    }
     item.status = "unclear";
     item.reason = `The request gives two different values: “${c.a.quote}” and “${c.b.quote}”.`;
     item.evidence = { quote: c.a.quote, source: "request", verified: true, start: c.a.start, end: c.a.end };
     item.gloss = roughGloss(c.a.quote);
+  }
+
+  if (opts.chat) {
+    const m = opts.chat.media;
+    const names: Record<string, string> = { voice: "voice note", image: "image", video: "video", document: "document", sticker: "sticker", other: "attachment" };
+    const parts = Object.entries(m).map(([k, n]) => `${n} ${names[k]}${n! > 1 ? "s" : ""}`);
+    if (parts.length)
+      warnings.push(`The client also sent ${parts.join(", ")} in this chat. BriefReady cannot read them, so check them for requirements before quoting.`);
+    if (opts.chat.deleted) warnings.push(`The client deleted ${opts.chat.deleted} message${opts.chat.deleted > 1 ? "s" : ""} in this chat. Ask whether anything in ${opts.chat.deleted > 1 ? "them" : "it"} still applies.`);
   }
 
   if (suspicious.length) {
@@ -360,6 +396,7 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
     language,
     items: notRequest ? [] : items,
     conflicts,
+    chat: opts.chat,
     vague,
     questions: [],
     mode: "offline",

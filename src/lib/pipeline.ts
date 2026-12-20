@@ -7,6 +7,7 @@ import { mergeAi } from "@/lib/engine/merge";
 import { detectPii, redact, type PiiHit, type Redaction } from "@/lib/engine/redact";
 import { AiResult, type AiResultT } from "@/lib/engine/ai-schema";
 import type { Analysis, ProjectTypeId } from "@/lib/engine/types";
+import { clientOnlyText, parseChat, summarizeChat, type ChatSummary, type ParsedChat } from "@/lib/engine/chat";
 
 export interface PipelineOptions {
   useAi: boolean;
@@ -16,6 +17,29 @@ export interface PipelineOptions {
   allowValues?: string[];
   /** Adds planted fake AI claims so the quote check can be seen working. */
   firewallTest?: boolean;
+  /** For a WhatsApp export: which speaker is the client (default: guessed). */
+  chatClient?: string;
+}
+
+/**
+ * A pasted WhatsApp export becomes a same-length, client-only text: the freelancer's messages,
+ * names, timestamps and system lines are blanked, so they are never evidence and never sent to the AI.
+ */
+export function prepareInput(
+  text: string,
+  chatClient?: string,
+): { input: string; chat?: ChatSummary; parsed?: ParsedChat; names: string[] } {
+  const parsed = parseChat(text);
+  if (!parsed) return { input: text, names: [] };
+  const client = chatClient && parsed.speakers.some((x) => x.name === chatClient) ? chatClient : parsed.client;
+  // Everyone in the chat is private: "Hi Anu" must not carry the freelancer's name to the AI.
+  const names = new Set<string>();
+  for (const sp of parsed.speakers) {
+    if (/\d{4}/.test(sp.name)) continue; // a saved-number speaker; phone redaction covers it
+    names.add(sp.name);
+    for (const part of sp.name.split(/\s+/)) if (/^\p{L}{3,}$/u.test(part)) names.add(part);
+  }
+  return { input: clientOnlyText(text, parsed, client), chat: summarizeChat(parsed, client), parsed, names: [...names] };
 }
 
 export interface PipelineResult {
@@ -67,7 +91,8 @@ export function plantedFakes(red: Redaction): AiResultT["items"] {
 
 export async function runPipeline(text: string, opts: PipelineOptions): Promise<PipelineResult> {
   const t0 = performance.now();
-  const { redaction } = privacyScan(text, opts.extraPrivate, opts.allowValues);
+  const { input, chat, names } = prepareInput(text, opts.chatClient);
+  const { redaction } = privacyScan(input, [...(opts.extraPrivate ?? []), ...names], opts.allowValues);
   let ai: AiResultT | null = null;
   let model: string | undefined;
   const warnings: string[] = [];
@@ -100,10 +125,10 @@ export async function runPipeline(text: string, opts: PipelineOptions): Promise<
   if (ai || opts.firewallTest) {
     const base: AiResultT = ai ?? { projectType: "generic", summary: "", items: [], vagueTerms: [] };
     if (opts.firewallTest) base.items = [...base.items, ...plantedFakes(redaction)];
-    analysis = mergeAi(redaction, base, { model, projectType: opts.projectType });
+    analysis = mergeAi(redaction, base, { model, projectType: opts.projectType, chat });
     if (!ai) analysis.mode = "offline";
   } else {
-    analysis = analyzeRules(text, { projectType: opts.projectType });
+    analysis = analyzeRules(input, { projectType: opts.projectType, chat });
   }
   analysis.warnings = [...warnings, ...analysis.warnings];
   return { analysis, redaction, ms: Math.round(performance.now() - t0) };

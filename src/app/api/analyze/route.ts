@@ -6,7 +6,7 @@ import { PROJECT_TYPE_IDS } from "@/lib/engine/ai-schema";
 export const maxDuration = 60;
 
 const Body = z.object({
-  text: z.string().min(3).max(6000),
+  text: z.string().min(3).max(20000), // chat exports: client-only text, same length as the export
   projectType: z.enum(PROJECT_TYPE_IDS).optional(),
 });
 
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   try {
     body = Body.parse(await req.json());
   } catch {
-    return Response.json({ ok: false, error: "Send JSON: { text: string (3–6000 chars) }" }, { status: 400 });
+    return Response.json({ ok: false, error: "Send JSON: { text: string (3–20000 chars) }" }, { status: 400 });
   }
   const out = await extractWithGemini(body.text, body.projectType);
   if (!out.ok) return Response.json(out, { status: out.status === 429 ? 429 : 503 });

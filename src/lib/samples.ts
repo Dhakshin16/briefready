@@ -49,6 +49,12 @@ export const SAMPLES: Sample[] = [
     text: "Hi, main Arjun. Mere gym ke liye simple sa website chahiye, 5 pages. Login nahi chahiye. Members apni booking history dekh sakein aur online payment bhi kar sakein. Admin panel nahi chahiye, main khud class timings update karunga. Actually 8 pages bana do. Budget 15k hai.",
   },
   {
+    id: "chat",
+    label: "WhatsApp chat (3 days)",
+    tag: "Chat export",
+    text: "12/12/26, 10:14 am - Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them.\n12/12/26, 10:14 am - Ravi: Hi Anu, meri bakery ke liye website chahiye\n12/12/26, 10:15 am - Ravi: 5 pages, simple sa\n12/12/26, 10:20 am - Anu: Sure! I usually charge 25k for this and take 10 days. Should I add online payments?\n12/12/26, 10:31 am - Ravi: Online payment nahi chahiye, WhatsApp pe order le lenge\n12/12/26, 10:32 am - Ravi: IMG-20261212-WA0004.jpg (file attached)\n13/12/26, 7:05 pm - Ravi: PTT-20261213-WA0007.opus (file attached)\n14/12/26, 6:02 pm - Ravi: Actually 8 pages bana do, menu aur gallery bhi\n14/12/26, 6:03 pm - Ravi: This message was deleted\n14/12/26, 6:10 pm - Anu: Noted. Budget and deadline?\n14/12/26, 6:15 pm - Ravi: Budget 15k hai. 20 Jan tak live chahiye",
+  },
+  {
     id: "injection",
     label: "Prompt-injection test",
     tag: "Security",

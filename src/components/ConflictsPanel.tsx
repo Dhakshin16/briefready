@@ -6,13 +6,48 @@ const KIND: Record<Conflict["kind"], string> = {
   value: "Two different values",
   exclusion: "Excluded, but needed",
   scope: "Scope tension",
+  changed: "Changed later",
 };
 
+/** Chat exports: values the client changed between messages. The later message wins. */
+function ChangesTimeline({ changes }: { changes: Conflict[] }) {
+  if (!changes.length) return null;
+  return (
+    <section aria-labelledby="changes-h" className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+      <h3 id="changes-h" className="text-sm font-semibold text-sky-950">
+        🕒 {changes.length} requirement{changes.length > 1 ? "s" : ""} changed during the chat <span className="font-normal text-sky-900">— the latest message is used</span>
+      </h3>
+      <ol className="mt-3 space-y-2">
+        {changes.map((c) => (
+          <li key={c.id} className="rounded-lg bg-white p-3 ring-1 ring-sky-200">
+            <strong className="text-sm text-slate-900">{c.title}</strong>
+            <div className="mt-2 grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+              <div className="rounded-md bg-slate-50 px-2.5 py-1.5 text-sm text-slate-500 ring-1 ring-slate-200">
+                <span className="line-through">❝{c.a.quote}❞</span>
+                <span className="block text-xs no-underline">{c.aWhen} · replaced</span>
+              </div>
+              <span aria-hidden className="text-center text-lg text-sky-600">→</span>
+              <div className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-sm text-slate-800 ring-1 ring-emerald-200">
+                ❝{c.b.quote}❞<span className="block text-xs text-emerald-800">{c.bWhen} · used in the brief</span>
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-emerald-700">✓ Both quotes found word-for-word in the client&apos;s messages</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 /** Contradictions in the request: two verified quotes side by side, and the question that settles them. */
-export function ConflictsPanel({ conflicts, onToggle }: { conflicts: Conflict[]; onToggle: (id: string, resolved: boolean) => void }) {
-  if (!conflicts.length) return null;
+export function ConflictsPanel({ conflicts: all, onToggle }: { conflicts: Conflict[]; onToggle: (id: string, resolved: boolean) => void }) {
+  const changes = all.filter((c) => c.kind === "changed");
+  const conflicts = all.filter((c) => c.kind !== "changed");
+  if (!conflicts.length) return <ChangesTimeline changes={changes} />;
   const open = conflicts.filter((c) => !c.resolved).length;
   return (
+    <>
+    <ChangesTimeline changes={changes} />
     <section aria-labelledby="conflicts-h" className="rounded-xl border border-orange-200 bg-orange-50/60 p-4">
       <h3 id="conflicts-h" className="text-sm font-semibold text-orange-950">
         ⚡ {conflicts.length} contradiction{conflicts.length > 1 ? "s" : ""} in the request
@@ -61,5 +96,6 @@ export function ConflictsPanel({ conflicts, onToggle }: { conflicts: Conflict[];
         ))}
       </ul>
     </section>
+    </>
   );
 }
