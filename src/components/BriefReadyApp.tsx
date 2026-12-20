@@ -18,6 +18,7 @@ import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
 import { ConflictsPanel } from "./ConflictsPanel";
 import { VoiceNotes } from "./VoiceNotes";
+import { Sidebar, StatCards, StepHeader, type NavStep, type Stat } from "./Dashboard";
 import { insertTranscript, pendingVoiceNotes } from "@/lib/engine/chat";
 
 const STATIC_EXPORT = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
@@ -243,17 +244,53 @@ export default function BriefReadyApp() {
     { id: "questions", label: `Questions (${analysis?.questions.length ?? 0})` },
   ];
 
+  // ---------- Dashboard numbers ----------
+  const decisions = analysis ? analysis.stats.confirmed + analysis.stats.unclear + analysis.stats.missing : 0;
+  const readiness = analysis && decisions ? { pct: Math.round((analysis.stats.confirmed / decisions) * 100), confirmed: analysis.stats.confirmed, total: decisions } : null;
+  const openConflicts = analysis?.conflicts?.filter((c) => !c.resolved && c.kind !== "changed").length ?? 0;
+  const pendingAssumptions = s.assumptions.filter((a) => a.status === "pending").length;
+  const modeLabel = aiReady === null ? "Checking AI…" : aiReady ? "AI + code verification" : "Offline rule engine";
+  const navSteps: NavStep[] = [
+    { id: "step-request", label: "Client request", hint: "Paste a message or WhatsApp chat", state: analysis ? "done" : "current" },
+    { id: "step-review", label: "Review", hint: "Confirmed, unclear, missing", state: !analysis ? "locked" : s.changes.length ? "done" : "current" },
+    { id: "step-brief", label: "Brief & client message", hint: "Draft, checklist, questions", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
+    { id: "step-reply", label: "Client reply", hint: "Settle answers with quotes", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
+  ];
+  const stats: Stat[] = analysis
+    ? [
+        { label: "Brief readiness", value: `${readiness?.pct ?? 0}%`, caption: `${analysis.stats.confirmed} of ${decisions} decisions confirmed`, tone: "indigo", icon: "◎", progress: readiness?.pct ?? 0 },
+        { label: "Confirmed", value: analysis.stats.confirmed, caption: "Backed by the client's exact words", tone: "emerald", icon: "✓" },
+        { label: "Unclear", value: analysis.stats.unclear, caption: "Mentioned, open to interpretation", tone: "amber", icon: "?" },
+        { label: "Missing", value: analysis.stats.missing, caption: "Needed, never mentioned", tone: "rose", icon: "!" },
+        { label: "Contradictions", value: openConflicts, caption: openConflicts ? "Asked first, before any price" : "None open", tone: "orange", icon: "⚡" },
+        {
+          label: "Client questions",
+          value: analysis.questions.length,
+          caption: pendingAssumptions ? `${pendingAssumptions} assumption${pendingAssumptions > 1 ? "s" : ""} awaiting approval` : "Ranked by impact",
+          tone: "slate",
+          icon: "✉",
+        },
+      ]
+    : [];
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* ---------- Header ---------- */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">B</span>
+    <div className="min-h-screen bg-slate-100/70 lg:pl-64">
+      <Sidebar steps={navSteps} readiness={readiness} mode={modeLabel} staticExport={STATIC_EXPORT} />
+      {/* ---------- Top bar ---------- */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-3 lg:px-8">
+          <div className="flex items-center gap-2 lg:hidden">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white">B</span>
             <div>
               <p className="text-base font-semibold leading-tight text-slate-900">BriefReady</p>
               <p className="hidden text-xs text-slate-500 sm:block">Vague request in → verified brief out</p>
             </div>
+          </div>
+          <div className="hidden min-w-0 lg:block">
+            <p className="text-xs text-slate-500">Workspace / {analysis ? analysis.projectTypeLabel : "New brief"}</p>
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {analysis ? `${analysis.projectTypeLabel} brief · ${analysis.language.label}` : "Turn a vague request into a verified brief"}
+            </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <span
@@ -262,9 +299,9 @@ export default function BriefReadyApp() {
               }`}
               title={aiReady ? "AI extraction available; every AI claim is still checked by code" : "Running the offline rule engine"}
             >
-              {aiReady === null ? "Checking AI…" : aiReady ? "AI + code verification" : "Offline rule engine"}
+              {modeLabel}
             </span>
-            <Link href="/how-it-works" prefetch={STATIC_EXPORT ? false : undefined} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
+            <Link href="/how-it-works" prefetch={STATIC_EXPORT ? false : undefined} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 lg:hidden">
               How it works
             </Link>
             <div className="relative">
@@ -316,13 +353,11 @@ export default function BriefReadyApp() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-[1400px] space-y-6 px-4 py-6 lg:px-8">
         {/* ---------- Step 1: input ---------- */}
-        <Card className="p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="text-xl font-semibold text-slate-900">
-              <span className="mr-2 text-indigo-600">1</span>Paste the client&apos;s request
-            </h1>
+        <Card className="scroll-mt-20 p-5" id="step-request">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <StepHeader step={1} as="h1" title={<>Paste the client&apos;s request</>} description="A single message or a whole WhatsApp chat export." />
             <p className="text-xs text-slate-500">
               English, Hinglish or Tanglish — WhatsApp style is fine.{" "}
               <button
@@ -480,23 +515,14 @@ export default function BriefReadyApp() {
 
         {/* ---------- Step 2: review ---------- */}
         {analysis && s.result && (
-          <div ref={reviewRef} className="scroll-mt-20 space-y-4" aria-live="polite">
+          <div ref={reviewRef} id="step-review" className="scroll-mt-20 space-y-4" aria-live="polite">
+            {!analysis.notRequest && <StatCards stats={stats} />}
             <Card className="p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="mr-2 text-xl font-semibold text-slate-900">
-                  <span className="mr-2 text-indigo-600">2</span>Review
-                </h2>
-                <StatusPill status="confirmed" count={analysis.stats.confirmed} />
-                <StatusPill status="unclear" count={analysis.stats.unclear} />
-                <StatusPill status="missing" count={analysis.stats.missing} />
-                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-800 ring-1 ring-inset ring-rose-200">
+              <div className="flex flex-wrap items-end gap-2">
+                <StepHeader step={2} title="Review" />
+                <span className="ml-2 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-800 ring-1 ring-inset ring-rose-200">
                   〰 {analysis.stats.vague} vague term{analysis.stats.vague === 1 ? "" : "s"}
                 </span>
-                {!!analysis.conflicts?.some((c) => !c.resolved) && (
-                  <span className="rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-900 ring-1 ring-inset ring-orange-200">
-                    ⚡ {analysis.conflicts.filter((c) => !c.resolved).length} contradiction{analysis.conflicts.filter((c) => !c.resolved).length === 1 ? "" : "s"}
-                  </span>
-                )}
                 <span className="ml-auto flex flex-wrap gap-2 text-xs text-slate-500">
                   <span className="rounded-md bg-slate-100 px-2 py-0.5">{analysis.projectTypeLabel}</span>
                   <span className="rounded-md bg-slate-100 px-2 py-0.5">{analysis.language.label}</span>
@@ -698,11 +724,9 @@ export default function BriefReadyApp() {
             </Card>
 
             {/* ---------- Step 3: outputs ---------- */}
-            <Card className="p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold text-slate-900">
-                  <span className="mr-2 text-indigo-600">3</span>Brief, checklist &amp; client message
-                </h2>
+            <Card className="scroll-mt-20 p-4" id="step-brief">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <StepHeader step={3} title={<>Brief, checklist &amp; client message</>} />
                 <Tabs tabs={outTabs} value={tab} onChange={setTab} />
               </div>
 
@@ -877,13 +901,12 @@ export default function BriefReadyApp() {
             </Card>
 
             {/* ---------- Step 4: reconcile ---------- */}
-            <Card className="p-4">
-              <h2 className="text-xl font-semibold text-slate-900">
-                <span className="mr-2 text-indigo-600">4</span>Paste the client&apos;s reply
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Answers and approvals are moved to Confirmed only when their exact words are found in the reply. Works with numbered replies (“1. 5 pages”, “A2 ok”) or free text (“Deadline is 15 Feb”, “baaki sab theek hai”).
-              </p>
+            <Card className="scroll-mt-20 p-4" id="step-reply">
+              <StepHeader
+                step={4}
+                title={<>Paste the client&apos;s reply</>}
+                description={<>Answers and approvals are moved to Confirmed only when their exact words are found in the reply. Works with numbered replies (“1. 5 pages”, “A2 ok”) or free text (“Deadline is 15 Feb”, “baaki sab theek hai”).</>}
+              />
               <div className="mt-3 grid gap-4 lg:grid-cols-2">
                 <div>
                   <textarea
@@ -939,11 +962,12 @@ export default function BriefReadyApp() {
         {!analysis && (
           <div className="grid gap-4 md:grid-cols-3">
             {[
-              ["Code checks every quote", "An AI suggestion becomes “Confirmed” only if its quote is found word-for-word in the request. Otherwise it is downgraded."],
-              ["Hinglish & Tanglish", "Paste WhatsApp-style mixed-language messages. Evidence stays in the client's own words with an English gloss."],
-              ["Assumptions need approval", "Propose defaults the client approves line by line (“A2 ok”). Nothing guessed is ever shown as agreed."],
-            ].map(([t, d]) => (
+              ["🛡", "Code checks every quote", "An AI suggestion becomes “Confirmed” only if its quote is found word-for-word in the request. Otherwise it is downgraded."],
+              ["💬", "Hinglish, Tanglish & WhatsApp chats", "Paste mixed-language messages or a whole chat export. Evidence stays in the client's own words with an English gloss."],
+              ["✅", "Assumptions need approval", "Propose defaults the client approves line by line (“A2 ok”). Nothing guessed is ever shown as agreed."],
+            ].map(([icon, t, d]) => (
               <Card key={t} className="p-4">
+                <span aria-hidden className="mb-2 grid h-8 w-8 place-items-center rounded-lg bg-indigo-50 text-base ring-1 ring-inset ring-indigo-100">{icon}</span>
                 <p className="text-sm font-semibold text-slate-900">{t}</p>
                 <p className="mt-1 text-sm text-slate-600">{d}</p>
               </Card>
@@ -951,7 +975,7 @@ export default function BriefReadyApp() {
           </div>
         )}
       </main>
-      <footer className="mx-auto max-w-7xl px-4 pb-8 pt-2 text-xs text-slate-500">
+      <footer className="mx-auto max-w-[1400px] px-4 pb-8 pt-2 text-xs text-slate-500 lg:px-8">
         BriefReady — built by Dhakshin N (team IntelliBuild) for CodeUnited India 2026. Drafts are stored only in your browser. A draft brief is a starting point for a conversation with your client, not a contract.
       </footer>
     </div>
