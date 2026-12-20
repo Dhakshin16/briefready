@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Analysis, Assumption, ProjectTypeId, ReviewItem, Status } from "@/lib/engine/types";
 import type { Redaction } from "@/lib/engine/redact";
@@ -230,9 +231,9 @@ export default function BriefReadyApp() {
             >
               {aiReady === null ? "Checking AI…" : aiReady ? "AI + code verification" : "Offline rule engine"}
             </span>
-            <a href="/how-it-works" className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
+            <Link href="/how-it-works" className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
               How it works
-            </a>
+            </Link>
             <div className="relative">
               <Button size="sm" variant="secondary" onClick={() => setShowDrafts((v) => !v)}>
                 Drafts{drafts.length ? ` (${drafts.length})` : ""}

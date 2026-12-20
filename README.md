@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BriefReady
 
-## Getting Started
+**Paste one vague client request — get a verified draft brief.**
+Built by **Dhakshin N** (team **IntelliBuild**, Amrita Vishwa Vidyapeetham, Coimbatore) for CodeUnited India 2026, Round 2.
 
-First, run the development server:
+BriefReady separates what the client actually said (**Confirmed**) from vague wording (**Unclear**) and decisions nobody mentioned (**Missing**). Every confirmed point carries the client's exact words, checked by code. It then writes an editable brief, a deliverables checklist and a prioritised message to the client, and updates everything when the client replies.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What makes it different
+
+| | Typical AI brief tool | BriefReady |
+|---|---|---|
+| Language | English only | **English, Hinglish, Tanglish** — evidence stays in the client's words with an English gloss |
+| Privacy | Paste everything into an AI | **Phones, emails, UPI IDs, names redacted in the browser** before any AI call |
+| Assumptions | Silently filled in, or banned | **Assumption register** — each one needs the client's approval, which itself must be quoted |
+| Trust | The AI decides | **The AI proposes, code decides**: quotes are verified in the browser; failed claims are downgraded and logged |
+| No AI available | Breaks | **Deterministic engine** still produces the full review |
+
+## Try it
+
+1. Click a sample (e.g. *Bakery (WhatsApp) · Hinglish*) and press **Review request**.
+2. Click highlights in the original text to jump to their items; edit, re-classify, add or delete items.
+3. Press **＋ Assume** on an open point (or **Suggest safe defaults**).
+4. Open **Draft brief** / **Deliverables checklist** / **Client message** — edit and copy.
+5. Press **Fill a sample reply** → **Update the brief from this reply** to see answers and approvals move to Confirmed.
+6. Turn on **Firewall test** to plant fake AI claims and watch the quote check reject them.
+
+## Architecture
+
+```
+Browser                                              Server (Next.js route)
+───────                                              ──────────────────────
+paste ─► redact PII ─► rules pre-scan ─┐
+                                       ├─► POST /api/analyze (redacted text only) ─► Gemini, JSON schema
+                                       │                                              ◄─ items + quotes + glosses (zod-validated)
+          verify every quote ◄─────────┘
+          (exact match, mapped back through redaction)
+          ─► merge with project-type checklist (defines Missing)
+          ─► review UI ─► assumption register ─► brief / checklist / message
+          ─► reconcile client reply (quotes verified against the reply)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+* `src/lib/engine/` — pure TypeScript, no AI: `verify.ts` (quote check), `redact.ts`, `lexicon.ts`, `checklists.ts`, `analyze.ts` (rules), `merge.ts` (AI firewall), `assumptions.ts`, `reconcile.ts`, `brief.ts`, `language.ts`.
+* `src/lib/server/gemini.ts` — Gemini call with model fallback, prompt-injection-aware prompt.
+* `src/app/api/analyze/route.ts` — validation and a simple per-IP rate limit.
+* `src/components/` — the UI. Drafts are stored only in `localStorage`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Evaluation (BriefBench)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`npm run bench` runs a hand-labelled set (56% code-mixed) plus 10 planted fake AI claims and writes [`bench/RESULTS.md`](bench/RESULTS.md).
+Held-out set (never used for tuning): quote validity 100%, 0 PII leaks, 94.3% checklist-decision accuracy. Every miss is listed in the results file.
 
-## Learn More
+## Run locally
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+cp .env.example .env.local   # optional: add GEMINI_API_KEY
+npm run dev                  # http://localhost:3000
+npm test                     # unit tests + BriefBench
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Import the repository in Vercel, add `GEMINI_API_KEY` (optional) as an environment variable, deploy. No database or other services are needed.
 
-## Deploy on Vercel
+## Honesty notes
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+* AI coding assistants (Claude) were used to help write this code, and I reviewed and tested it. Gemini is used at runtime for extraction.
+* Other teams built "BriefReady" projects for this same brief. I read some public READMEs while researching; no code or text from them is used here.
+* BriefBench labels were written by me; treat the numbers as a regression suite, not an independent benchmark.
