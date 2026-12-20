@@ -85,6 +85,8 @@ export async function runPipeline(text: string, opts: PipelineOptions): Promise<
         if (parsed.success) {
           ai = parsed.data;
           model = data.model;
+          if (Array.isArray(data.fellBackFrom) && data.fellBackFrom.length)
+            warnings.push(`Answered by ${data.model}: ${data.fellBackFrom.join(", ")} was unavailable (quota or access), so the next model in the chain was used.`);
         } else warnings.push("The AI reply did not match the expected format, so offline rules were used.");
       } else {
         warnings.push(`AI unavailable (${data.error ?? res.status}). Offline rules were used instead — every result below is still verified.`);

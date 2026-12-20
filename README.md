@@ -42,14 +42,14 @@ paste ─► redact PII ─► rules pre-scan ─┐
 ```
 
 * `src/lib/engine/` — pure TypeScript, no AI: `verify.ts` (quote check), `redact.ts`, `lexicon.ts`, `checklists.ts`, `analyze.ts` (rules), `merge.ts` (AI firewall), `assumptions.ts`, `reconcile.ts`, `brief.ts`, `language.ts`.
-* `src/lib/server/gemini.ts` — Gemini call with model fallback, prompt-injection-aware prompt.
+* `src/lib/server/gemini.ts` — Gemini call: model chain (default `gemini-helium` → `gemini-3.8-flash` → `gemini-3.5-flash-lite`, all free; `GEMINI_TIER=max` puts paid `gemini-4-carbon` first), low thinking level for speed, cool-down for models that hit quota or access errors, 1-hour cache of identical requests, prompt-injection-aware prompt.
 * `src/app/api/analyze/route.ts` — validation and a simple per-IP rate limit.
 * `src/components/` — the UI. Drafts are stored only in `localStorage`.
 
 ## Evaluation (BriefBench)
 
 `npm run bench` runs a hand-labelled set (56% code-mixed) plus 10 planted fake AI claims and writes [`bench/RESULTS.md`](bench/RESULTS.md).
-Held-out set (never used for tuning): quote validity 100%, 0 PII leaks, 94.3% checklist-decision accuracy. Every miss is listed in the results file.
+Held-out set (never used for tuning): quote validity 100%, 0 PII leaks, 96.2% checklist-decision accuracy (94.3% on first run). Stress set of 18 hard requests: 52.6% → 98.2% after the 20 Dec self-audit. Every miss is listed in the results file.
 
 ## Run locally
 
@@ -63,7 +63,7 @@ npm test                     # unit tests + BriefBench
 ## Deploy
 
 * **GitHub Pages (static, offline engine):** `bash scripts/deploy-pages.sh` builds with `PAGES=1` and publishes to the `gh-pages` branch. AI mode is unavailable there because it needs the server route.
-* **Vercel (full, with AI):** import the repository in Vercel, add `GEMINI_API_KEY` (optional) as an environment variable, deploy. No database or other services are needed.
+* **Vercel (full, with AI):** import the repository in Vercel, add `GEMINI_API_KEY` (optional, and `GEMINI_TIER=max` if the key's project has billing) as environment variables, deploy. No database or other services are needed.
 
 ## Honesty notes
 
