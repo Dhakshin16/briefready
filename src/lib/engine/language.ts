@@ -56,9 +56,22 @@ export function detectLanguage(text: string): LanguageMix {
 
 const GLOSS: Record<string, string> = {
   // Hinglish
-  chahiye: "need",
-  chaiye: "need",
-  chahie: "need",
+  chahiye: "needed",
+  chaiye: "needed",
+  chahie: "needed",
+  "nahi chahiye": "not needed",
+  "nahin chahiye": "not needed",
+  "nahi chaiye": "not needed",
+  "ki zarurat nahi": "not needed",
+  "bhej dunga": "will send",
+  "bhej doonga": "will send",
+  "bhej dungi": "will send",
+  bhejunga: "will send",
+  "de dunga": "will give",
+  dunga: "will give",
+  "main bhej dunga": "I will send",
+  "kar dena": "please do",
+  "kar do": "please do",
   "ke liye": "for",
   liye: "for",
   ek: "a",
@@ -175,8 +188,18 @@ const GLOSS_KEYS = Object.keys(GLOSS).sort((a, b) => b.length - a.length);
  * gloss in the UI and never replaces the original-language quote.
  */
 export function roughGloss(text: string): string | undefined {
-  const lower = text.toLowerCase();
-  let changed = 0;
+  // Light reordering before the word-by-word pass: "20 Jan tak chahiye" -> "needed by 20 Jan",
+  // and a sentence-final "hai" ("Budget 15000 hai") adds nothing in English.
+  const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
+  const DATE_TAK = new RegExp(
+    `\\b(\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH}|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:tarikh|tareekh|date))\\s+tak(\\s+(?:chahiye|chaiye|ho jaye|hona chahiye))?\\b`,
+    "gi",
+  );
+  let src = text.replace(DATE_TAK, (_m, d: string, need?: string) => `${need ? "needed " : ""}by ${d.replace(/\s+(?:tarikh|tareekh)$/i, "")}`);
+  src = src.replace(/\s+(?:hai|hain)(?=\s*(?:[.!?,]|$))/gi, "");
+  const reordered = src !== text;
+  const lower = src.toLowerCase();
+  let changed = reordered ? 1 : 0;
   let out = "";
   let i = 0;
   outer: while (i < lower.length) {
@@ -190,7 +213,7 @@ export function roughGloss(text: string): string | undefined {
         }
       }
     }
-    out += text[i];
+    out += src[i];
     i++;
   }
   return changed > 0 ? out.replace(/\s+/g, " ").trim() : undefined;

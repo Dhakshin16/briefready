@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Status } from "@/lib/engine/types";
 
 export const STATUS_META: Record<Status, { label: string; icon: string; pill: string; ring: string; bg: string; text: string }> = {
@@ -131,12 +131,15 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
 }
 
 export function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; disabled?: boolean }) {
+  const id = useId();
   return (
     <label className={`flex items-start gap-2.5 text-sm ${disabled ? "opacity-60" : "cursor-pointer"}`}>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-labelledby={`${id}-l`}
+        aria-describedby={hint ? `${id}-h` : undefined}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-indigo-600" : "bg-slate-300"}`}
@@ -144,8 +147,14 @@ export function Toggle({ checked, onChange, label, hint, disabled }: { checked: 
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${checked ? "left-4.5" : "left-0.5"}`} />
       </button>
       <span>
-        <span className="font-medium text-slate-800">{label}</span>
-        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+        <span id={`${id}-l`} className="font-medium text-slate-800">
+          {label}
+        </span>
+        {hint && (
+          <span id={`${id}-h`} className="block text-xs text-slate-500">
+            {hint}
+          </span>
+        )}
       </span>
     </label>
   );

@@ -42,6 +42,11 @@ export function configuredModels(): string[] {
   return process.env.GEMINI_TIER?.toLowerCase() === "max" ? MAX_CHAIN : FREE_CHAIN;
 }
 
+/** Gemini endpoint. GEMINI_API_BASE exists only so end-to-end tests can point at a local fake. */
+function apiBase(): string {
+  return (process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com").replace(/\/+$/, "");
+}
+
 export function aiAvailable(): boolean {
   return Boolean(process.env.GEMINI_API_KEY);
 }
@@ -186,7 +191,7 @@ export async function extractWithGemini(redactedText: string, hint?: ProjectType
     };
     const t0 = Date.now();
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      const res = await fetch(`${apiBase()}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify(body),

@@ -7,7 +7,7 @@ import { mergeAi } from "./merge";
 import { reconcile } from "./reconcile";
 import { makeAssumption } from "./assumptions";
 import { briefMarkdown, clientMessage, TBC } from "./brief";
-import { detectLanguage } from "./language";
+import { detectLanguage, roughGloss } from "./language";
 import { AiResult } from "./ai-schema";
 
 const byTitle = (a: ReturnType<typeof analyzeRules>, slot: string) => a.items.find((i) => i.slot === slot)!;
@@ -114,10 +114,15 @@ describe("AI merge — the assumption firewall", () => {
       vagueTerms: [],
     });
     const a = mergeAi(red, ai);
-    const pages = a.items.find((i) => i.slot === "pages")!;
-    expect(pages.status).toBe("unclear");
-    expect(pages.downgraded).toBe(true);
+    // An invented claim never changes a checklist decision: the request still says nothing about pages.
+    expect(a.items.find((i) => i.slot === "pages")!.status).toBe("missing");
+    const fake = a.items.find((i) => i.title === "Pages" && i.origin === "ai")!;
+    expect(fake.status).toBe("unclear");
+    expect(fake.downgraded).toBe(true);
     expect(a.stats.downgraded).toBe(2);
+    // …and its words never reach the brief or a client question.
+    expect(briefMarkdown(a, [], { original })).not.toContain("5 pages needed");
+    expect(a.questions.map((q) => q.text).join(" ")).not.toContain("5 pages needed");
     expect(a.items.filter((i) => i.status === "confirmed").every((i) => i.evidence?.verified)).toBe(true);
   });
   it("verifies quotes on redacted text and shows them with the real values", () => {
@@ -262,5 +267,67 @@ describe("gap fixes (20 Dec audit)", () => {
 
   it("labels native-script text correctly", () => {
     expect(detectLanguage("मुझे अपनी दुकान के लिए वेबसाइट चाहिए").label).toBe("Hindi (native script)");
+  });
+});
+
+describe("bugs found in end-to-end testing (20 Dec)", () => {
+  const byTitle = (a: ReturnType<typeof analyzeRules>, slot: string) => a.items.find((i) => i.slot === slot)!;
+
+  it("an excluded feature is not evidence for the core functions", () => {
+    const a = analyzeRules("Need a modern website for my shop jaldi. Online payment nahi chahiye.");
+    expect(a.items.find((i) => i.title === "Online payments: not needed")).toBeDefined();
+    expect(byTitle(a, "functions").status).toBe("missing");
+  });
+
+  it("glosses common Hinglish phrases as readable English", () => {
+    expect(roughGloss("Online payment nahi chahiye")).toBe("Online payment not needed");
+    expect(roughGloss("20 Jan tak chahiye")).toBe("needed by 20 Jan");
+    expect(roughGloss("Photos main bhej dunga")).toBe("photos I will send");
+    expect(roughGloss("Budget 15000 hai")).toBe("Budget 15000");
+  });
+
+  it("a rejected AI claim never takes over a checklist item, even after the client answers it", () => {
+    const original = "Need a modern website for my shop jaldi";
+    const red = redact(original, detectPii(original));
+    const ai = AiResult.parse({
+      projectType: "website",
+      items: [{ slot: "budget", category: "budget", title: "Budget ₹50,000", detail: "Budget agreed", status: "confirmed", quote: "budget is 50000 rupees", gloss: "", reason: "" }],
+      vagueTerms: [],
+    });
+    const a = mergeAi(red, ai);
+    expect(a.firewall).toHaveLength(1);
+    const msg = clientMessage(a, [], "en");
+    expect(msg.text).not.toContain("50000");
+    const r = reconcile(a, [], "Budget 15000 hai", msg.questionOrder, msg.assumptionOrder);
+    const budget = r.analysis.items.find((i) => i.slot === "budget")!;
+    expect(budget.status).toBe("confirmed");
+    expect(budget.title).not.toContain("50,000");
+    expect(budget.evidence?.quote).toBe("Budget 15000 hai");
+  });
+
+  it("reads assumption approvals written mid-line in a WhatsApp reply", () => {
+    const a = analyzeRules("Need a modern website for my shop jaldi");
+    const asm = [makeAssumption(byTitle(a, "hosting")), makeAssumption(byTitle(a, "acceptance")), makeAssumption(byTitle(a, "revisions"))];
+    const msg = clientMessage(a, asm, "hi");
+    const reply = "Home, About, Menu, Contact - 4 pages. Budget 15000 hai. 20 Jan tak chahiye. A1 ok. A3 nahi, 3 rounds chahiye. Photos main bhej dunga.";
+    const r = reconcile(a, asm, reply, msg.questionOrder, msg.assumptionOrder);
+    expect(r.assumptions.map((x) => x.status)).toEqual(["approved", "pending", "rejected"]);
+    const after = (s: string) => r.analysis.items.find((i) => i.slot === s)!;
+    expect(after("pages").evidence?.quote).toBe("Home, About, Menu, Contact - 4 pages");
+    expect(after("revisions").evidence?.quote).toBe("3 rounds chahiye");
+    expect(after("hosting").status).toBe("confirmed");
+    // "a 2-page site" is not an assumption reference
+    const r2 = reconcile(a, asm, "it is a 2-page site", msg.questionOrder, msg.assumptionOrder);
+    expect(r2.assumptions.every((x) => x.status === "pending")).toBe(true);
+  });
+
+  it("an answer that replaces a pending assumption resolves it", () => {
+    const a = analyzeRules("Need a modern website for my shop jaldi");
+    const asm = [makeAssumption(byTitle(a, "revisions"))]; // "2 rounds of changes are included…"
+    const msg = clientMessage(a, asm, "en");
+    const r = reconcile(a, asm, "We need 3 rounds of changes.", msg.questionOrder, msg.assumptionOrder);
+    expect(r.assumptions[0].status).toBe("rejected");
+    const same = reconcile(a, asm, "2 rounds of changes is fine.", msg.questionOrder, msg.assumptionOrder);
+    expect(same.assumptions[0].status).toBe("approved");
   });
 });

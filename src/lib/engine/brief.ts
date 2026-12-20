@@ -4,6 +4,7 @@
 
 import type { Analysis, Assumption, Question, ReviewItem } from "./types";
 import { getProjectType } from "./checklists";
+import { unverifiedAi } from "./analyze";
 
 export const TBC = "To be confirmed";
 
@@ -20,7 +21,7 @@ export interface ChecklistRow {
 
 export function deliverablesChecklist(a: Analysis, assumptions: Assumption[] = []): ChecklistRow[] {
   return a.items
-    .filter((i) => DELIVERABLE_CATS.has(i.category) && !i.excluded)
+    .filter((i) => DELIVERABLE_CATS.has(i.category) && !i.excluded && !unverifiedAi(i))
     .map((i) => {
       const asm = assumptions.find((x) => x.slot === (i.slot ?? i.id) && x.status === "pending");
       return {
@@ -52,7 +53,8 @@ export interface BriefOptions {
 export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: BriefOptions): string {
   const confirmed = a.items.filter((i) => i.status === "confirmed" && !i.excluded);
   const excluded = a.items.filter((i) => i.excluded);
-  const unclear = a.items.filter((i) => i.status === "unclear");
+  // AI claims that failed the quote check stay in the review screen only: their words are not the client's.
+  const unclear = a.items.filter((i) => i.status === "unclear" && !unverifiedAi(i));
   const missing = a.items.filter((i) => i.status === "missing");
   const pending = assumptions.filter((x) => x.status === "pending");
   const approved = assumptions.filter((x) => x.status === "approved");

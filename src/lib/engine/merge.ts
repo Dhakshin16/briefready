@@ -93,9 +93,10 @@ export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}):
       const idx = items.findIndex((i) => i.slot === candidate.slot);
       if (idx >= 0) {
         const current = items[idx];
-        // An unverified AI item never overrides anything.
+        // An unverified AI item never changes a checklist decision: the request still does not
+        // settle it. The claim is listed on its own so the freelancer can see what was rejected.
         if (!evidence?.verified) {
-          if (current.status === "missing") items[idx] = { ...candidate, id: current.id };
+          items.push({ ...candidate, slot: undefined });
           continue;
         }
         // Stricter view wins when both have verified evidence; AI adds detail and gloss.

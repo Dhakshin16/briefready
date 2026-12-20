@@ -36,6 +36,29 @@ interface Line {
   qNum?: number;
   aNum?: number;
   body: string;
+  /** "… 20 Jan tak chahiye. A1 ok." — a reference found mid-line, not at its start. */
+  inline?: boolean;
+}
+
+// Mid-line references need a capital A ("A1 ok"), so "a 2-page site" is not read as one.
+const INLINE_A = /(?<![\p{L}\d])(?:A|[Aa]ssumption\s*)(\d{1,2})(?![\p{L}\d])\s*[:)\-–]?\s*/gu;
+
+/** Split "A1 ok. A3 nahi, 3 rounds chahiye" out of a free-text line. */
+function inlineRefs(clause: Clause): Line[] {
+  const out: Line[] = [];
+  const hits = [...clause.text.matchAll(INLINE_A)];
+  hits.forEach((m, k) => {
+    const from = m.index!;
+    const bodyStart = from + m[0].length;
+    const limit = k + 1 < hits.length ? hits[k + 1].index! : clause.text.length;
+    const stop = /[.!?](?:\s|$)/.exec(clause.text.slice(bodyStart, limit));
+    const bodyEnd = stop ? bodyStart + stop.index : limit;
+    const body = clause.text.slice(bodyStart, bodyEnd).trim();
+    const text = clause.text.slice(from, bodyEnd).trimEnd();
+    if (!body) return;
+    out.push({ clause: { text, start: clause.start + from, end: clause.start + from + text.length }, aNum: Number(m[1]), body, inline: true });
+  });
+  return out;
 }
 
 function parseLines(reply: string): Line[] {
@@ -52,10 +75,27 @@ function parseLines(reply: string): Line[] {
     const q = !a ? text.match(/^\(?\s*(?:q\s*)?(\d{1,2})\s*[).:\-–]\s*/i) : null;
     if (a) lines.push({ clause, aNum: Number(a[1]), body: text.slice(a[0].length) });
     else if (q) lines.push({ clause, qNum: Number(q[1]), body: text.slice(q[0].length) });
-    else lines.push({ clause, body: text });
+    else {
+      lines.push({ clause, body: text });
+      lines.push(...inlineRefs(clause));
+    }
   }
   // Lines without numbers may hold several answers: split them into sentences too.
   return lines;
+}
+
+/**
+ * The clause that answers a question, widened over the short list items before it:
+ * "Home, About, Menu, Contact - 4 pages" rather than just "Contact - 4 pages".
+ */
+function answerSpan(sentence: string, concrete: (t: string) => boolean): string {
+  const clauses = splitClauses(sentence);
+  const k = clauses.findIndex((c) => concrete(c.text));
+  if (k < 0) return sentence.trim();
+  let first = k;
+  while (first > 0 && clauses[first - 1].text.trim().split(/\s+/).length <= 3 && !concrete(clauses[first - 1].text)) first--;
+  if (k - first < 2) first = k; // one short clause before it ("Hi sir") is not a list
+  return sentence.slice(clauses[first].start, clauses[k].end).trim();
 }
 
 function verifiedQuote(reply: string, text: string) {
@@ -105,7 +145,7 @@ export function reconcile(
     const id = assumptionOrder[line.aNum! - 1];
     const a = asm.find((x) => x.id === id);
     if (!a) {
-      unmatched.push(line.clause.text);
+      if (!line.inline) unmatched.push(line.clause.text);
       continue;
     }
     const rejected = REJECT.test(line.body) && !NOT_REJECT.test(line.body);
@@ -126,7 +166,7 @@ export function reconcile(
         const part = line.body.replace(/^(?:no|nope|nahi|nahin|illa|venda|vendam)\b[\s,.:-]*/i, "").trim() || line.body;
         confirmItem(item, part, part, "answered", `The client corrected assumption A${line.aNum}.`);
       }
-    } else unmatched.push(line.clause.text);
+    } else if (!line.inline) unmatched.push(line.clause.text);
   }
 
   // 2. Blanket approval of the remaining assumptions.
@@ -186,7 +226,18 @@ export function reconcile(
 
   // 4. Free-text answers: run every open slot's detector on the reply's clauses.
   const freeText = lines.filter((l) => l.qNum === undefined && l.aNum === undefined).map((l) => l.clause);
-  const sentences = freeText.flatMap((c) =>
+  // Blank out "A1 ok …" segments so an assumption reference is not also read as a free answer.
+  const inlineSpans = lines.filter((l) => l.inline).map((l) => [l.clause.start, l.clause.end] as const);
+  const blankInline = (c: Clause): Clause => {
+    let t = c.text;
+    for (const [a, b] of inlineSpans) {
+      const from = Math.max(a, c.start) - c.start;
+      const to = Math.min(b, c.end) - c.start;
+      if (from < to) t = t.slice(0, from) + " ".repeat(to - from) + t.slice(to);
+    }
+    return { ...c, text: t };
+  };
+  const sentences = freeText.map(blankInline).flatMap((c) =>
     splitSentences(c.text).map((s) => ({ text: s.text, start: c.start + s.start, end: c.start + s.end })),
   );
   for (const item of items) {
@@ -195,13 +246,30 @@ export function reconcile(
     if (!slot) continue;
     for (const s of sentences) {
       if (!slot.concrete(s.text)) continue;
-      const part =
-        splitClauses(s.text)
-          .map((c) => ({ text: c.text }))
-          .find((c) => slot.concrete(c.text))?.text ?? s.text;
+      const part = answerSpan(s.text, (t) => slot.concrete(t));
       confirmItem(item, part, part, "answered", "Answered in the client's reply.");
       break;
     }
+  }
+
+  // A pending assumption whose question the client has now answered directly: same numbers
+  // means the client agreed with it, different numbers mean the answer replaces it.
+  for (const a of asm) {
+    if (a.status !== "pending" || !a.slot) continue;
+    const item = items.find((i) => keyOf(i) === a.slot);
+    if (!item || item.status !== "confirmed" || item.evidence?.source !== "reply") continue;
+    const nums = item.evidence.quote.match(/\d+/g) ?? [];
+    if (!nums.length) continue;
+    const agrees = nums.every((n) => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(a.text));
+    a.status = agrees ? "approved" : "rejected";
+    a.replyQuote = item.evidence.quote;
+    if (!agrees) a.correction = item.evidence.quote;
+    changes.push({
+      kind: agrees ? "approved" : "rejected",
+      title: `A${assumptionOrder.indexOf(a.id) + 1}`,
+      quote: item.evidence.quote,
+      detail: agrees ? `${a.text} (the client's answer matches)` : `${a.text} — replaced by the client's answer`,
+    });
   }
 
   const next: Analysis = finalize({ ...analysis, items });

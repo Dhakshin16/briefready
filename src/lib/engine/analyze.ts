@@ -301,7 +301,20 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
   const ownerLabel = (id: string) => (kinds.find((k) => k.slots.some((x) => x.id === id)) ?? type).label;
   for (const slot of slots) {
     if (slot.id === "functions") {
-      if (!featureItems.some((i) => !i.excluded)) items.push(evaluateSlot(text, sentences, vague, slot, ownerLabel(slot.id)).item);
+      if (!featureItems.some((i) => !i.excluded)) {
+        // "Online payment nahi chahiye" says what is NOT wanted; it is not a mention of the core functions.
+        const spans = featureItems.filter((i) => i.excluded && i.evidence?.start !== undefined).map((i) => [i.evidence!.start!, i.evidence!.end!]);
+        const masked = sentences.map((c) => {
+          let t = c.text;
+          for (const [a, b] of spans) {
+            const from = Math.max(a, c.start) - c.start;
+            const to = Math.min(b, c.end) - c.start;
+            if (from < to) t = t.slice(0, from) + " ".repeat(to - from) + t.slice(to);
+          }
+          return { ...c, text: t };
+        });
+        items.push(evaluateSlot(text, masked, vague, slot, ownerLabel(slot.id)).item);
+      }
       continue; // features stand in for the "core functions" slot
     }
     items.push(evaluateSlot(text, sentences, vague, slot, ownerLabel(slot.id)).item);
@@ -356,13 +369,18 @@ export function finalize(a: Analysis): Analysis {
   return a;
 }
 
+/** An AI claim whose quote was not found in the text: shown for review, never used in the brief or questions. */
+export function unverifiedAi(i: ReviewItem): boolean {
+  return i.origin === "ai" && !i.evidence?.verified;
+}
+
 /** Impact-ranked client questions: price blockers first, then start blockers, then rework risk. */
 export function buildQuestions(a: Analysis): Question[] {
   const slots = analysisSlots(a);
   const qs: Question[] = [];
   const seen = new Set<string>();
   for (const item of a.items) {
-    if (item.status === "confirmed") continue;
+    if (item.status === "confirmed" || unverifiedAi(item)) continue;
     const feature = item.slot?.startsWith("f:") ? FEATURES.find((f) => `f:${f.id}` === item.slot) : undefined;
     const slot: Pick<Slot, "question" | "options" | "impact"> | undefined = item.slot
       ? (slots.find((s) => s.id === item.slot) ??
