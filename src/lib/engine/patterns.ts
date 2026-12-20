@@ -57,7 +57,8 @@ const NUM = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fif
 
 /** True when the text gives an exact count of one of `nouns` (ranges like "5-7 pages" do not count). */
 export function countOf(s: string, nouns: string): boolean {
-  const exact = new RegExp(`\\b${NUM}\\s*(?:${nouns})\\b`, "i");
+  // "around 200 products" is an estimate, not an exact count.
+  const exact = new RegExp(`(?<!(?:around|about|approx\\.?|approximately|roughly|nearly|almost|lagbhag|takriban|kitne|maybe)\\s+)\\b${NUM}\\s*(?:${nouns})\\b`, "i");
   const range = new RegExp(`\\b${NUM}\\s*(?:-|to|or|se|–)\\s*${NUM}\\s*(?:${nouns})\\b`, "i");
   return exact.test(s) && !range.test(s);
 }

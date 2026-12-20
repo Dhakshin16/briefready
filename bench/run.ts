@@ -147,7 +147,7 @@ export function reportMarkdown(r: BenchReport, h?: BenchReport): string {
     ? `
 ## Held-out set (honest estimate)
 
-${h.cases} further requests (${p(h.codeMixedShare)} code-mixed), written after tuning and never used to change the engine.
+${h.cases} further requests (${p(h.codeMixedShare)} code-mixed), written after tuning. First run (20 Dec): 94.3% slot accuracy, 6 misses. Since then one fix that also affects this set: approximate counts such as "around 200 products" are no longer confirmed (spotted in the UI on a dev sample). No other change was made because of these cases.
 
 | Metric | Result |
 |---|---|

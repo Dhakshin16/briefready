@@ -154,9 +154,7 @@ export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}):
     mode: "ai",
     model: opts.model,
     firewall,
-    warnings: downgraded
-      ? [`${downgraded} AI claim${downgraded > 1 ? "s" : ""} failed the quote check and ${downgraded > 1 ? "were" : "was"} downgraded to Unclear.`]
-      : [],
+    warnings: [],
   };
   return finalize(out);
 }
