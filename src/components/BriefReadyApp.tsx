@@ -71,7 +71,8 @@ type OutTab = "brief" | "checklist" | "message" | "questions";
 export default function BriefReadyApp() {
   const [s, setS] = useState<Snapshot>(EMPTY);
   const [loaded, setLoaded] = useState(false);
-  const [aiReady, setAiReady] = useState<boolean | null>(null);
+  // The static build has no AI route, so it is known to be offline from the start.
+  const [aiReady, setAiReady] = useState<boolean | null>(STATIC_EXPORT ? false : null);
   const [busy, setBusy] = useState(false);
   const [firewallTest, setFirewallTest] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
