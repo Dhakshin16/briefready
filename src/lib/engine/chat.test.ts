@@ -117,3 +117,51 @@ describe("WhatsApp chat exports", () => {
     expect(md).toMatch(/~~“5 pages”~~ \(12 Dec, 10:15 am\) → \*\*“Actually 8 pages bana do”\*\*/);
   });
 });
+
+describe("voice notes", () => {
+  it("inserts a transcription after the voice note and counts it as the client's words", async () => {
+    const { pendingVoiceNotes, insertTranscript, VOICE_TAG } = await import("./chat");
+    const chat = parseChat(chatSample)!;
+    const pending = pendingVoiceNotes(chatSample, chat);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].when).toBe("13 Dec, 7:05 pm");
+    const text = insertTranscript(chatSample, pending[0], "Contact page pe Google map bhi daal do,  aur 3 revisions chahiye");
+    expect(text).toContain(`13/12/26, 7:05 pm - Ravi: ${VOICE_TAG} Contact page pe Google map bhi daal do, aur 3 revisions chahiye`);
+    const again = parseChat(text)!;
+    expect(pendingVoiceNotes(text, again)).toHaveLength(0);
+
+    const { input, chat: sum } = prepareInput(text);
+    expect(sum!.media).toEqual({ image: 1 });
+    expect(sum!.transcribed).toBe(1);
+    const a = analyzeRules(input, { chat: sum });
+    const rev = a.items.find((i) => i.slot === "revisions")!;
+    expect(rev.status).toBe("confirmed");
+    expect(rev.evidence!.quote).not.toContain(VOICE_TAG);
+    expect(text.slice(rev.evidence!.start!, rev.evidence!.end!)).toBe(rev.evidence!.quote);
+    expect(rev.reason).toMatch(/^🎤 From a voice note you transcribed/);
+    expect(a.warnings.join(" ")).toMatch(/1 voice note was transcribed by you/);
+    expect(a.warnings.join(" ")).not.toMatch(/voice note in this chat|voice note,/);
+    const md = briefMarkdown(a, [], { original: text });
+    expect(md).toMatch(/\[13 Dec, 7:05 pm · voice note, transcribed\] Contact page pe Google map/);
+  });
+});
+
+describe("latest message wins in a chat", () => {
+  it("replaces a deadline restated later in a different form", () => {
+    const text = [
+      "05/11/27, 7:00 pm - Selvi: Enga restaurant-ku website venum, 15 tarikh kulla",
+      "05/11/27, 7:10 pm - Prakash: Konjam kashtam",
+      "06/11/27, 8:00 am - Selvi: Sari, 30 November kulla mudinga podhum",
+    ].join("\n");
+    const { input, chat } = prepareInput(text);
+    const a = analyzeRules(input, { chat });
+    expect(a.items.find((i) => i.slot === "deadline")!.evidence!.quote).toMatch(/30 November/);
+    expect(a.conflicts!.find((c) => c.kind === "changed")).toMatchObject({ slot: "deadline", aWhen: "5 Nov, 7:00 pm", bWhen: "6 Nov, 8:00 am" });
+  });
+
+  it("does not report a change when the same value is repeated", () => {
+    const text = ["05/04/28, 9:00 am - Bina: Website for my bakery, budget 18k", "05/04/28, 9:30 am - Om: noted", "08/04/28, 6:00 pm - Bina: Reminder: budget 18k only"].join("\n");
+    const { input, chat } = prepareInput(text);
+    expect(analyzeRules(input, { chat }).conflicts!.some((c) => c.kind === "changed")).toBe(false);
+  });
+});

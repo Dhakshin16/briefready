@@ -1,0 +1,101 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Each test starts fresh: drafts live in localStorage, which Playwright isolates per test.
+
+async function review(page: Page) {
+  await page.getByRole("button", { name: /Review request/ }).click();
+  await expect(page.getByRole("heading", { name: /Review/ }).first()).toBeVisible();
+}
+
+test.describe("BriefReady end to end", () => {
+
+  test("problem statement: review → assumptions → client message → reply", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/");
+    await page.getByRole("button", { name: /Problem-statement example/ }).click();
+    await expect(page.getByLabel("Client request")).toHaveValue("Build a modern website quickly");
+    await review(page);
+
+    // Nothing in "Build a modern website quickly" fixes the scope: it must not be confirmed.
+    await expect(page.getByText("Missing — decisions this project needs that were never mentioned")).toBeVisible();
+    await expect(page.getByText("modern", { exact: true }).first()).toBeVisible();
+
+    await page.getByRole("button", { name: /Suggest safe defaults/ }).click();
+    await expect(page.getByText(/Assumed: awaiting approval/).first()).toBeVisible();
+
+    await page.getByRole("tab", { name: "Client message" }).click();
+    const msg = page.getByLabel("Client message");
+    await expect(msg).toHaveValue(/\?/);
+
+    await page.getByRole("button", { name: "Fill a sample reply" }).click();
+    await page.getByRole("button", { name: "Update the brief from this reply" }).click();
+    await expect(page.getByText("What changed")).toBeVisible();
+    await expect(page.getByText(/Approved by client/).first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("privacy: phone, email and names are hidden from what the AI would receive", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("Hi, I am Ramesh. Call me on 98765 43210 or mail ramesh.k@gmail.com. Need a 5 page website for my shop by 20 Jan.");
+    await page.getByText("Show exactly what the AI receives").click();
+    const preview = page.locator("pre, code, [class*=font-mono]").filter({ hasText: "website" }).first();
+    await expect(preview).toContainText("[PHONE_1]");
+    await expect(preview).toContainText("[EMAIL_1]");
+    await expect(preview).not.toContainText("98765");
+    await expect(preview).not.toContainText("ramesh.k@gmail.com");
+  });
+
+  test("firewall: planted AI claims are rejected and never confirmed", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Bakery \(WhatsApp\)/ }).click();
+    await page.getByRole("switch", { name: "Firewall test" }).click();
+    await review(page);
+    await expect(page.getByText(/Assumption firewall: 3 AI claims rejected/)).toBeVisible();
+    // The claims are listed as rejected, but none reaches the brief's confirmed sections.
+    await page.getByRole("tab", { name: "Draft brief" }).click();
+    const text = await page.locator("body").innerText();
+    const brief = text.slice(text.indexOf("Confirmed requirements"), text.indexOf("Unclear — needs the client's answer"));
+    expect(brief.length).toBeGreaterThan(20);
+    expect(brief).not.toContain("Razorpay");
+    expect(brief).not.toContain("50,000");
+    expect(text).toContain("Budget: To be confirmed");
+  });
+
+  test("contradictions: shown with two quotes, settled by the reply", async ({ page }) => {
+    await page.goto("/?demo=conflicts&stage=review");
+    await expect(page.getByText(/3 contradictions in the request/)).toBeVisible();
+    await page.getByLabel("Client reply").fill("1. 8 pages\n2. Add login\n3. I'll send the changes");
+    await page.getByRole("button", { name: "Update the brief from this reply" }).click();
+    await expect(page.getByText(/Client's answer/).first()).toBeVisible();
+  });
+
+  test("WhatsApp chat: only the client's words, timeline, and a transcribed voice note", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /WhatsApp chat \(3 days\)/ }).click();
+    await expect(page.getByText("WhatsApp chat detected")).toBeVisible();
+    await expect(page.getByLabel("Which person in the chat is the client")).toHaveValue("Ravi");
+
+    await page.getByRole("button", { name: /Add what the voice note from 13 Dec, 7:05 pm says/ }).click();
+    await page.getByLabel(/What does the voice note from 13 Dec, 7:05 pm say/).fill("aur 3 revisions chahiye");
+    await page.getByRole("button", { name: "Add to the chat" }).click();
+    await expect(page.getByLabel("Client request")).toHaveValue(/🎤 Voice note \(transcribed\): aur 3 revisions chahiye/);
+
+    await review(page);
+    await expect(page.getByText(/1 requirement changed during the chat/)).toBeVisible();
+    await expect(page.getByText(/1 voice note was transcribed by you/)).toBeVisible();
+    await expect(page.getByText(/not Ravi's words/)).toBeVisible();
+    // The freelancer's own price is shown greyed out and never becomes the budget.
+    await page.getByRole("tab", { name: "Draft brief" }).click();
+    await expect(page.locator("body")).toContainText("Budget 15k hai");
+    await expect(page.locator("body")).not.toContainText(/Budget:\*?\*? .*25k/);
+  });
+
+  test("drafts survive a reload", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Saree shop/ }).click();
+    await review(page);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /Review/ }).first()).toBeVisible();
+  });
+});

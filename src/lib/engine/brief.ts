@@ -67,7 +67,7 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
   if (a.chat) {
     // A chat export: quote only the client's own messages, with when each was sent.
     out.push("## Original request (client's messages)");
-    out.push(a.chat.clientSpans.map((m) => `> [${m.when}] ${opts.original.slice(m.start, m.end).replace(/\n/g, " ")}`).join("\n"));
+    out.push(a.chat.clientSpans.map((m) => `> [${m.when}${m.voice ? " · voice note, transcribed" : ""}] ${opts.original.slice(m.start, m.end).replace(/\n/g, " ").trim()}`).join("\n"));
   } else {
     out.push("## Original request");
     out.push(opts.original.split("\n").map((l) => `> ${l}`).join("\n"));

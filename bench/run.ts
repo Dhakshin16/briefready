@@ -286,7 +286,9 @@ ${cf.failures.length ? `Misses and false alarms (${cf.failures.length}):\n\n${cf
     ? `
 ## WhatsApp chat exports (20 Dec)
 
-${ch.cases} exported chats (Android and iPhone formats, English, Hinglish, Tanglish), written before their first run and not tuned on. Only the client's own messages may be evidence; a value the client changes in a later message should replace the earlier one.
+${ch.cases} exported chats (Android and iPhone formats, dotted dates, \`<Media omitted>\`, a three-person group, a client saved as a phone number; English, Hinglish, Tanglish), all written before their first run. Only the client's own messages may be evidence; a value the client changes in a later message should replace the earlier one.
+
+The first 8 had no misses on their first run. The second batch of 12 (\`b2-…\`) scored 27 of 29 checks and 6 of 7 changes on its first run: a Tanglish deadline moved from “15 tarikh kulla” to “30 November kulla” in a later message was missed. One rule was then added (in a chat, the latest message that states a decision wins) and the numbers below are after it. The remaining miss is left unfixed.
 
 | Metric | Result |
 |---|---|

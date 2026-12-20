@@ -17,6 +17,8 @@ import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draf
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
 import { ConflictsPanel } from "./ConflictsPanel";
+import { VoiceNotes } from "./VoiceNotes";
+import { insertTranscript, pendingVoiceNotes } from "@/lib/engine/chat";
 
 const STATIC_EXPORT = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
 import { ItemCard } from "./ItemCard";
@@ -399,6 +401,10 @@ export default function BriefReadyApp() {
                     </select>
                     {!s.chatClient && <span className="text-emerald-800">(guessed from who is asking for things)</span>}
                   </label>
+                  <VoiceNotes
+                    notes={pendingVoiceNotes(s.text, prepared.parsed, prepared.chat.client)}
+                    onInsert={(n, words) => update({ text: insertTranscript(s.text, n, words) })}
+                  />
                 </div>
               )}
             </div>

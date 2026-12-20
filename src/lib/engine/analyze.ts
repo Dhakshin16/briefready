@@ -360,12 +360,26 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
     item.gloss = roughGloss(c.a.quote);
   }
 
+  // 4b. Chats: a decision stated in several messages takes the latest one, even when the two
+  // values are not directly comparable ("15 tarikh kulla" … next day "30 November kulla").
+  if (opts.chat && !notRequest) latestWins(text, opts.chat, items, conflicts);
+
   if (opts.chat) {
+    const voice = opts.chat.clientSpans.filter((x) => x.voice);
+    for (const it of items) {
+      const ev = it.evidence;
+      if (ev?.start == null || !voice.some((v) => ev.start! >= v.start && ev.start! < v.end)) continue;
+      it.reason = `🎤 From a voice note you transcribed. ${it.reason ?? ""}`.trim();
+    }
     const m = opts.chat.media;
     const names: Record<string, string> = { voice: "voice note", image: "image", video: "video", document: "document", sticker: "sticker", other: "attachment" };
     const parts = Object.entries(m).map(([k, n]) => `${n} ${names[k]}${n! > 1 ? "s" : ""}`);
     if (parts.length)
       warnings.push(`The client also sent ${parts.join(", ")} in this chat. BriefReady cannot read them, so check them for requirements before quoting.`);
+    if (opts.chat.transcribed)
+      warnings.push(
+        `${opts.chat.transcribed} voice note${opts.chat.transcribed > 1 ? "s were" : " was"} transcribed by you. Quotes from ${opts.chat.transcribed > 1 ? "them" : "it"} are your transcription, not words the client typed, and are marked 🎤 on their items.`,
+      );
     if (opts.chat.deleted) warnings.push(`The client deleted ${opts.chat.deleted} message${opts.chat.deleted > 1 ? "s" : ""} in this chat. Ask whether anything in ${opts.chat.deleted > 1 ? "them" : "it"} still applies.`);
   }
 
@@ -492,4 +506,54 @@ export function buildQuestions(a: Analysis): Question[] {
     q.priority = i < 3 ? "high" : i < 6 ? "medium" : "low";
   });
   return qs;
+}
+
+const LATEST_SLOTS = ["deadline", "budget", "pages", "revisions"] as const;
+
+/** Re-reads each client message on its own and lets the latest statement of a decision win. */
+function latestWins(text: string, chat: ChatSummary, items: ReviewItem[], conflicts: Analysis["conflicts"] & object) {
+  const spans = chat.clientSpans.slice(-60);
+  if (spans.length < 2) return;
+  const byMessage = spans.map((m) => {
+    let only = "";
+    for (let i = 0; i < text.length; i++) only += (i >= m.start && i < m.end) || text[i] === "\n" ? text[i] : " ";
+    return { m, items: analyzeRules(only).items };
+  });
+  const digits = (q: string) => (q.match(/\d+(?:[.,]\d+)?/g) ?? []).join(",");
+  for (const slot of LATEST_SLOTS) {
+    const item = items.find((i) => i.slot === slot && !i.excluded);
+    if (!item || conflicts.some((c) => c.slot === slot)) continue;
+    const said = byMessage
+      .map(({ m, items: its }) => ({ m, it: its.find((i) => i.slot === slot && i.status === "confirmed" && i.evidence?.verified) }))
+      .filter((x): x is { m: typeof x.m; it: ReviewItem } => !!x.it);
+    if (said.length < 2) continue;
+    const first = said[0];
+    const last = said[said.length - 1];
+    const a = first.it.evidence!;
+    const b = last.it.evidence!;
+    if (digits(a.quote) === digits(b.quote) && last.m.stamp !== first.m.stamp) continue; // same value repeated
+    if (item.evidence?.start === b.start) continue;
+    conflicts.push({
+      id: uid("c"),
+      kind: "changed",
+      slot,
+      title: `${item.title} changed during the chat`,
+      a: { quote: a.quote, start: a.start!, end: a.end!, verified: true },
+      b: { quote: b.quote, start: b.start!, end: b.end!, verified: true },
+      aWhen: first.m.when,
+      bWhen: last.m.when,
+      question: "",
+      why: `The later message (${last.m.when}) replaces the earlier one (${first.m.when}).`,
+      resolved: true,
+      answer: b.quote,
+    });
+    Object.assign(item, {
+      status: "confirmed",
+      detail: b.quote,
+      reason: `Changed during the chat: “${b.quote}” (${last.m.when}) replaces “${a.quote}” (${first.m.when}).`,
+      evidence: { ...b, source: "request", verified: true },
+      gloss: roughGloss(b.quote),
+      vagueTerms: [],
+    });
+  }
 }

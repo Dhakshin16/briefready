@@ -17,6 +17,8 @@ export interface ChatMessage {
   stamp: number;
   when: string;
   kind: "text" | "media" | "deleted" | "system";
+  /** A voice note's content, typed or dictated by the freelancer (see VOICE_TAG). */
+  transcribed?: boolean;
   media?: "voice" | "image" | "video" | "document" | "sticker" | "other";
 }
 
@@ -38,8 +40,10 @@ export interface ChatSummary {
   days: number;
   media: Partial<Record<NonNullable<ChatMessage["media"]>, number>>;
   deleted: number;
+  /** Voice notes whose content the freelancer added. */
+  transcribed: number;
   /** Client message boundaries, for the timeline. */
-  clientSpans: { start: number; end: number; stamp: number; when: string }[];
+  clientSpans: { start: number; end: number; stamp: number; when: string; voice?: boolean }[];
 }
 
 const LRM = "[\\u200e\\u200f]?";
@@ -58,6 +62,9 @@ const MEDIA: [RegExp, NonNullable<ChatMessage["media"]>][] = [
   [/<media omitted>|<attached:|\(file attached\)/i, "other"],
 ];
 const DELETED = /^(?:this message was deleted|you deleted this message)\.?$/i;
+
+/** Marks a line the freelancer added with what a voice note says. It is counted as the client's words. */
+export const VOICE_TAG = "🎤 Voice note (transcribed):";
 
 /** Words that mark a message as a request (used to guess which speaker is the client). */
 const ASK_WORDS =
@@ -111,10 +118,21 @@ export function parseChat(text: string): ParsedChat | null {
     while (end > r.bodyStart && /\s/.test(text[end - 1])) end--;
     const body = text.slice(r.bodyStart, end).trim();
     const media = MEDIA.find(([re]) => re.test(body))?.[1];
-    const kind: ChatMessage["kind"] = !r.speaker ? "system" : DELETED.test(body) ? "deleted" : media && body.length < 120 ? "media" : "text";
+    const transcribed = body.startsWith(VOICE_TAG);
+    const kind: ChatMessage["kind"] = !r.speaker
+      ? "system"
+      : transcribed
+        ? "text"
+        : DELETED.test(body)
+          ? "deleted"
+          : media && body.length < 120
+            ? "media"
+            : "text";
     const h12 = ((hour + 11) % 12) + 1;
     return {
-      start: r.bodyStart,
+      // A transcription's evidence starts after the tag, so quotes are only the spoken words.
+      start: transcribed ? r.bodyStart + text.slice(r.bodyStart).indexOf(VOICE_TAG) + VOICE_TAG.length : r.bodyStart,
+      transcribed: transcribed || undefined,
       end: Math.max(r.bodyStart, end),
       lineStart: r.lineStart,
       speaker: r.speaker,
@@ -160,6 +178,10 @@ export function summarizeChat(chat: ParsedChat, client = chat.client): ChatSumma
   const others = chat.speakers.map((s) => s.name).filter((n) => n !== client);
   const media: ChatSummary["media"] = {};
   for (const m of own) if (m.media) media[m.media] = (media[m.media] ?? 0) + 1;
+  // A voice note followed by its transcription is covered.
+  const transcribed = own.filter((m) => m.transcribed).length;
+  if (media.voice) media.voice = Math.max(0, media.voice - transcribed) || undefined;
+  if (!media.voice) delete media.voice;
   const dated = chat.messages.filter((m) => m.speaker);
   const dayOf = (m: ChatMessage) => Math.floor(m.stamp / 10000);
   return {
@@ -172,11 +194,30 @@ export function summarizeChat(chat: ParsedChat, client = chat.client): ChatSumma
     days: new Set(dated.map(dayOf)).size,
     media,
     deleted: own.filter((m) => m.kind === "deleted").length,
-    clientSpans: own.filter((m) => m.kind === "text").map((m) => ({ start: m.start, end: m.end, stamp: m.stamp, when: m.when })),
+    transcribed,
+    clientSpans: own.filter((m) => m.kind === "text").map((m) => ({ start: m.start, end: m.end, stamp: m.stamp, when: m.when, voice: m.transcribed })),
   };
 }
 
 /** The client message that contains an offset, if any. */
 export function messageAt(summary: ChatSummary, pos: number) {
   return summary.clientSpans.find((s) => pos >= s.start && pos < s.end);
+}
+
+/** Client voice notes not yet transcribed, with where a transcription line should go. */
+export function pendingVoiceNotes(text: string, chat: ParsedChat, client = chat.client) {
+  const own = chat.messages.filter((m) => m.speaker === client);
+  return own
+    .filter((m, i) => m.media === "voice" && !own[i + 1]?.transcribed)
+    .map((m) => {
+      const nl = text.indexOf("\n", m.end);
+      return { when: m.when, header: text.slice(m.lineStart, m.start), insertAt: nl === -1 ? text.length : nl };
+    });
+}
+
+/** The pasted chat with a transcription line inserted right after the voice note. */
+export function insertTranscript(text: string, at: { header: string; insertAt: number }, words: string): string {
+  const clean = words.replace(/\s+/g, " ").trim();
+  if (!clean) return text;
+  return `${text.slice(0, at.insertAt)}\n${at.header}${VOICE_TAG} ${clean}${text.slice(at.insertAt)}`;
 }

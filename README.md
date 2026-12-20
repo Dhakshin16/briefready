@@ -27,7 +27,7 @@ BriefReady separates what the client actually said (**Confirmed**) from vague wo
 4. Open **Draft brief** / **Deliverables checklist** / **Client message** — edit and copy.
 5. Press **Fill a sample reply** → **Update the brief from this reply** to see answers and approvals move to Confirmed.
 6. Turn on **Firewall test** to plant fake AI claims and watch the quote check reject them.
-7. Click *WhatsApp chat (3 days)* (or open `?demo=chat&stage=review`): the freelancer's messages are greyed out, the page count change is shown as a timeline, and the voice note is flagged. Switch “The client is” to the other person to re-read the chat from their side.
+7. Click *WhatsApp chat (3 days)* (or open `?demo=chat&stage=review`): the freelancer's messages are greyed out, the page count change is shown as a timeline, and the voice note is flagged; type or dictate what the voice note says and it is added as the client's words, marked 🎤 transcribed. Switch “The client is” to the other person to re-read the chat from their side.
 8. Click the *Contradictions · Hinglish* sample (or open `?demo=conflicts&stage=review`) and reply `1. 8 pages` / `2. Add login` to settle them.
 
 ## Architecture
@@ -53,7 +53,7 @@ paste ─► redact PII ─► rules pre-scan ─┐
 ## Evaluation (BriefBench)
 
 `npm run bench` runs a hand-labelled set (56% code-mixed) plus 10 planted fake AI claims and writes [`bench/RESULTS.md`](bench/RESULTS.md).
-Held-out set (never used for tuning): quote validity 100%, 0 PII leaks, 96.2% checklist-decision accuracy (94.3% on first run). Stress set of 18 hard requests: 52.6% → 98.2% after the 20 Dec self-audit. Contradiction detector, 16 unseen cases: 85.7% precision, 75% recall. WhatsApp chats, 8 unseen exports: client guessed 8/8, 0 pieces of evidence taken from the freelancer, 0 names sent to the AI. Every miss is listed in the results file.
+Held-out set (never used for tuning): quote validity 100%, 0 PII leaks, 96.2% checklist-decision accuracy (94.3% on first run). Stress set of 18 hard requests: 52.6% → 98.2% after the 20 Dec self-audit. Contradiction detector, 16 unseen cases: 85.7% precision, 75% recall. WhatsApp chats, 20 exports written before their first run: client guessed 20/20, 28 of 29 brief checks, 7 of 7 changes of mind (after one fix; first run 6 of 7), 0 pieces of evidence taken from the freelancer, 0 names sent to the AI. Every miss is listed in the results file.
 
 ## Run locally
 
@@ -64,10 +64,16 @@ npm run dev                  # http://localhost:3000
 npm test                     # unit tests + BriefBench
 ```
 
+## Tests
+
+* `npm test`: 61 unit tests and 9 BriefBench checks (Vitest).
+* `npm run test:e2e`: builds the app and drives it in Microsoft Edge with Playwright: the full review → assumptions → client message → reply flow, privacy redaction, the AI firewall, contradictions, a WhatsApp chat with a transcribed voice note, drafts surviving a reload, and the 390 px mobile layout.
+* A study kit for 5 freelancers is in [`docs/USER_STUDY.md`](docs/USER_STUDY.md) (not yet run).
+
 ## Deploy
 
 * **GitHub Pages (static, offline engine):** `bash scripts/deploy-pages.sh` builds with `PAGES=1` and publishes to the `gh-pages` branch. AI mode is unavailable there because it needs the server route.
-* **Vercel (full, with AI):** import the repository in Vercel, add `GEMINI_API_KEY` (optional, and `GEMINI_TIER=max` if the key's project has billing) as environment variables, deploy. No database or other services are needed.
+* **Vercel (full, with AI):** import the repository in Vercel, add `GEMINI_API_KEY` (optional, and `GEMINI_TIER=max` if the key's project has billing) as environment variables, deploy. No database or other services are needed. Step by step: [`docs/DEPLOY_AI.md`](docs/DEPLOY_AI.md).
 
 ## Honesty notes
 
