@@ -16,6 +16,14 @@ export const DATE_RE = new RegExp(
     `\\b(?:within|in|under)\\s+(?:\\d+|one|two|three|four|five|six|seven|ten)\\s*(?:days?|weeks?|months?|din|hafte|mahine|naal|vaaram)\\b`,
     `\\b(?:\\d+|ek|do|teen|char|rendu|moonu)\\s*(?:days?|weeks?|months?|din|hafte|mahine|mahina|naal|vaaram|maasam)\\s*(?:mein|me|la|kulla|within|ke andar)\\b`,
     `\\b(?:diwali|pongal|christmas|new year|holi|onam|eid)\\b`,
+    // "by next week", "before the end of this month", "by tomorrow"
+    `\\b(?:by|before|till|until|within)\\s+(?:the\\s+)?(?:end\\s+of\\s+)?(?:the\\s+)?(?:next|this|coming)\\s+(?:week|month|weekend|${DAYS})\\b`,
+    `\\b(?:by|before|till|until)\\s+(?:the\\s+)?end\\s+of\\s+(?:the\\s+)?(?:week|month)\\b`,
+    `\\b(?:by|before|till|until)\\s+(?:tomorrow|today|tonight|day after tomorrow)\\b`,
+    // Hinglish / Tanglish: "15 tarikh tak", "20th date kulla", "agle hafte tak", "next week la"
+    `\\b\\d{1,2}(?:st|nd|rd|th)?\\s*(?:tarikh|tareekh|taarikh|tarik|thethi|tethi|date)\\b`,
+    `\\b(?:agle|agla|agli|aane wale)\\s+(?:hafte|hafta|mahine|mahina|week|month|${DAYS})\\b`,
+    `\\b(?:next|adutha|aduththa|agle|agla)\\s+(?:week|month|vaaram|maasam|hafte|hafta|mahine|mahina)\\s*(?:la|kulla|ku|tak|ke andar|mein|me)\\b`,
   ].join("|"),
   "i",
 );
@@ -39,6 +47,17 @@ export const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|(?<![@.\w-])[a-z0-9-]+\.(?:co
 export const ASPECT_RE = /\b(?:16:9|9:16|1:1|4:5|vertical|horizontal|portrait|landscape|reels? format|shorts format|1080p|4k)\b/i;
 
 export const COLOR_RE = /\b(?:red|blue|green|yellow|orange|purple|pink|black|white|gold|golden|brown|grey|gray|maroon|navy|teal|pastel)\b/i;
+
+/** Common misspellings of a key word: one letter dropped or two neighbours swapped ("wesbite", "webiste"). */
+export function typoAlt(word: string, exclude: string[] = []): string {
+  const v = new Set([word]);
+  for (let i = 0; i < word.length; i++) v.add(word.slice(0, i) + word.slice(i + 1));
+  for (let i = 0; i < word.length - 1; i++) v.add(word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2));
+  return [...v]
+    .filter((x) => x.length >= 4 && !exclude.includes(x))
+    .sort((a, b) => b.length - a.length)
+    .join("|");
+}
 
 export function hasDate(s: string) {
   return DATE_RE.test(s);

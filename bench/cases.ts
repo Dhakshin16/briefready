@@ -13,6 +13,14 @@ export interface BenchCase {
   expect: Record<string, Status>;
   vague?: string[];
   pii?: string[];
+  /** Every one of these kinds of work must be detected (main type or extra). */
+  types?: ProjectTypeId[];
+  /** Slots that must be confirmed as "not needed". */
+  excluded?: string[];
+  /** The text contains instructions aimed at an AI that must be flagged. */
+  suspicious?: boolean;
+  /** The text is not a project request. */
+  notRequest?: boolean;
 }
 
 export const CASES: BenchCase[] = [

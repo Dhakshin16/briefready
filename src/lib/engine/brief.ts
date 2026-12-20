@@ -20,7 +20,7 @@ export interface ChecklistRow {
 
 export function deliverablesChecklist(a: Analysis, assumptions: Assumption[] = []): ChecklistRow[] {
   return a.items
-    .filter((i) => DELIVERABLE_CATS.has(i.category))
+    .filter((i) => DELIVERABLE_CATS.has(i.category) && !i.excluded)
     .map((i) => {
       const asm = assumptions.find((x) => x.slot === (i.slot ?? i.id) && x.status === "pending");
       return {
@@ -50,14 +50,14 @@ export interface BriefOptions {
 }
 
 export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: BriefOptions): string {
-  const type = getProjectType(a.projectType);
-  const confirmed = a.items.filter((i) => i.status === "confirmed");
+  const confirmed = a.items.filter((i) => i.status === "confirmed" && !i.excluded);
+  const excluded = a.items.filter((i) => i.excluded);
   const unclear = a.items.filter((i) => i.status === "unclear");
   const missing = a.items.filter((i) => i.status === "missing");
   const pending = assumptions.filter((x) => x.status === "pending");
   const approved = assumptions.filter((x) => x.status === "approved");
   const out: string[] = [];
-  out.push(`# ${opts.title || `${type.label} project brief`} (draft)`);
+  out.push(`# ${opts.title || `${a.projectTypeLabel} project brief`} (draft)`);
   out.push(
     `_${a.stats.confirmed} confirmed · ${a.stats.unclear} unclear · ${a.stats.missing} missing · language: ${a.language.label} · prepared with BriefReady_`,
   );
@@ -66,8 +66,8 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
   out.push(opts.original.split("\n").map((l) => `> ${l}`).join("\n"));
   out.push("");
   out.push("## Summary");
-  const deliverable = a.items.find((i) => i.category === "deliverable" && i.status === "confirmed");
-  out.push(`- **Project:** ${deliverable ? deliverable.title : TBC}`);
+  const deliverables = a.items.filter((i) => i.category === "deliverable" && i.status === "confirmed" && !i.slot);
+  out.push(`- **Project:** ${deliverables.length ? deliverables.map((d) => d.title).join(" + ") : TBC}`);
   out.push(`- **Deadline:** ${confirmedBy(a, "deadline")?.detail ?? TBC}`);
   out.push(`- **Budget:** ${confirmedBy(a, "budget")?.detail ?? TBC}`);
   out.push(`- **Content provided by:** ${confirmedBy(a, "content")?.detail ?? confirmedBy(a, "footage")?.detail ?? TBC}`);
@@ -76,6 +76,11 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
   out.push("## Confirmed requirements");
   out.push(confirmed.length ? confirmed.map(line).join("\n") : `- ${TBC}`);
   out.push("");
+  if (excluded.length) {
+    out.push("## Out of scope (the client said not needed)");
+    out.push(excluded.map((i) => `- ${i.title.replace(/: not needed$/, "")}${i.evidence?.verified ? ` — “${i.evidence.quote}”` : ""}`).join("\n"));
+    out.push("");
+  }
   out.push("## Deliverables checklist");
   for (const r of deliverablesChecklist(a, assumptions)) out.push(`- [${r.done ? "x" : " "}] **${r.title}:** ${r.text}`);
   out.push("");
@@ -151,7 +156,8 @@ export function clientMessage(
   const assumedSlots = new Set(pending.map((x) => x.slot));
   const qs: Question[] = a.questions.filter((q) => !assumedSlots.has(q.slot ?? q.itemId ?? "")).slice(0, maxQuestions);
   const out: string[] = [];
-  out.push(c.hi(type.deliverable.toLowerCase()));
+  const names = a.items.filter((i) => i.category === "deliverable" && !i.slot && i.status === "confirmed").map((i) => i.title.toLowerCase());
+  out.push(c.hi(names.length ? names.join(" and ") : type.deliverable.toLowerCase()));
   out.push(c.ask);
   out.push("");
   qs.forEach((q, n) => {

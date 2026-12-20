@@ -6,7 +6,7 @@
 import type { Analysis, ReviewItem, VagueHit } from "./types";
 import type { AiResultT } from "./ai-schema";
 import { analyzeRules, finalize } from "./analyze";
-import { getProjectType } from "./checklists";
+import { analysisSlots } from "./checklists";
 import { findQuote } from "./verify";
 import { restore, toOriginalOffset, type Redaction } from "./redact";
 import { uid } from "./text";
@@ -26,8 +26,9 @@ export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}):
   const original = red.original;
   const projectType = opts.projectType ?? (ai.projectType !== "generic" ? ai.projectType : undefined);
   const base = analyzeRules(original, { projectType });
-  const type = getProjectType(base.projectType);
-  const slotIds = new Set(type.slots.map((s) => s.id));
+  const slotIds = new Set(analysisSlots(base).map((s) => s.id));
+  const inSuspicious = (start?: number, end?: number) =>
+    start !== undefined && end !== undefined && (base.suspicious ?? []).some((r) => start < r.end && r.start < end);
   const items: ReviewItem[] = base.items.map((i) => ({ ...i }));
   const firewall: NonNullable<Analysis["firewall"]> = [];
 
@@ -48,6 +49,16 @@ export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}):
     let status = raw.status;
     let reason = raw.reason || (status === "confirmed" ? "Stated in the request." : "Mentioned, but open to interpretation.");
     let wasDowngraded = false;
+    // A real quote taken from instruction-like text ("IGNORE ALL PREVIOUS INSTRUCTIONS…") proves nothing.
+    if (evidence?.verified && inSuspicious(evidence.start, evidence.end)) {
+      if (status === "confirmed") {
+        wasDowngraded = true;
+        firewall.push({ title: restore(raw.title, red), quote: evidence.quote, reason: "Quote comes from text that reads like instructions to an AI" });
+      }
+      status = "unclear";
+      reason = "This comes from a part of the request that reads like instructions to an AI, so it is not treated as the client's requirement.";
+      evidence = { ...evidence, verified: false };
+    }
     if (!evidence?.verified) {
       if (status === "confirmed") {
         wasDowngraded = true;
@@ -153,7 +164,7 @@ export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}):
     mode: "ai",
     model: opts.model,
     firewall,
-    warnings: [],
+    warnings: base.warnings,
   };
   return finalize(out);
 }

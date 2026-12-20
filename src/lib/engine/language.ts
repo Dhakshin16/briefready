@@ -40,10 +40,11 @@ export function detectLanguage(text: string): LanguageMix {
   const pEn = en / total;
   const codeMixed = (pHi >= 0.08 || pTa >= 0.08) && en >= 1 && pEn >= 0.1;
   let label = "English";
-  if (deva > 0 || tamil > 0) label = deva >= tamil ? "Hindi (native script)" : "Tamil (native script)";
   if (codeMixed) label = pHi >= pTa ? "Hinglish (Hindi + English)" : "Tanglish (Tamil + English)";
   else if (pHi > 0.5) label = "Hindi (romanised)";
   else if (pTa > 0.5) label = "Tamil (romanised)";
+  // Native script wins: these words are not romanised.
+  if ((deva > 0 || tamil > 0) && Math.max(deva, tamil) >= (hi + ta - deva - tamil)) label = deva >= tamil ? "Hindi (native script)" : "Tamil (native script)";
   return {
     en: Math.round(pEn * 100),
     hi: Math.round(pHi * 100),

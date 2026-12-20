@@ -10,8 +10,18 @@ import {
   hasMoney,
   PAYMENT_RE,
   PLATFORM_RE,
+  typoAlt,
   URL_RE,
 } from "./patterns";
+
+// Misspellings seen in real chat messages ("wesbite", "bugdet", "revison").
+const T_WEBSITE = typoAlt("website");
+const T_BUDGET = typoAlt("budget", ["budge"]);
+const T_REVISION = typoAlt("revision");
+const T_DASHBOARD = typoAlt("dashboard");
+const T_ECOMMERCE = typoAlt("ecommerce");
+const T_VIDEO = typoAlt("video", ["vide"]);
+const T_DEADLINE = typoAlt("deadline");
 
 export interface Impact {
   /** Blocks giving a price. */
@@ -33,10 +43,18 @@ export interface Slot {
   question: string;
   options?: string[];
   impact: Impact;
+  /** "No login" / "payments not needed" settles this decision as a confirmed exclusion. */
+  negatable?: boolean;
 }
 
 const PROVIDES =
   /\b(?:we|i|client|hum|main|naan|naanga|nanga|our team)\s+(?:will\s+|shall\s+|can\s+)?(?:provide|give|send|share|supply|write|denge|de denge|bhej denge|bhejenge|de dunga|de dungi|bhej dunga|bhej dungi|bhejunga|bhejungi|dunga|dungi|tharen|tharom|kudukaren|anuppuren|anupuren)\b|\b(?:provided by|from our side|humari taraf se|hum denge|we have (?:the )?(?:content|photos|images|text|logo))\b|\b(?:you|aap|neenga)\s+(?:will\s+|should\s+)?(?:write|create|arrange|source)\b/i;
+
+const CREATIVE_NOUNS =
+  "(?:instagram |insta |facebook |linkedin |social media |whatsapp |festival |print )?(?:posts|banners?|flyers?|brochures?|posters?|creatives?|thumbnails?|pamphlets?|standees?|stickers?)";
+/** Posts, banners, flyers: a counted or qualified mention ("3 instagram posts", "some festival posts"). */
+export const CREATIVES_RE =
+  /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|ek|do|teen|char|paanch|rendu|moonu|some|few|kuch)\s+(?:instagram |insta |facebook |linkedin |social media |whatsapp |festival |print )?(?:posts?|banners?|flyers?|brochures?|posters?|creatives?|thumbnails?|pamphlets?|standees?|stickers?)|(?:instagram|insta|facebook|linkedin|social media|festival)\s+(?:posts|creatives?|banners?|posters?))\b/i;
 
 const S = {
   deadline: {
@@ -44,7 +62,7 @@ const S = {
     label: "Deadline",
     category: "timeline",
     mention:
-      /\b(?:deadline|launch|go live|asap|quickly|quick|soon|urgent|urgently|jaldi|turant|kal tak|seekiram|sikiram|udane|timeline|ready by|deliver by|done by|launch date)\b/i,
+      new RegExp(`\\b(?:${T_DEADLINE}|launch|go live|asap|quickly|quick|soon|urgent|urgently|jaldi|turant|kal tak|seekiram|sikiram|udane|timeline|ready by|deliver by|done by|launch date)\\b`, "i"),
     concrete: (c: string) => hasDate(c),
     question: "By what date do you need it delivered or live? Is there a launch or event it must be ready for?",
     options: ["Within 1 week", "2–3 weeks", "About a month", "A specific date: ___"],
@@ -54,7 +72,7 @@ const S = {
     id: "budget",
     label: "Budget",
     category: "budget",
-    mention: /\b(?:budget|price|pricing|cost|charges|fees?|pay|paisa|paise|amount|rate|quote|₹|rs\.?|inr)\b|₹/i,
+    mention: new RegExp(`\\b(?:${T_BUDGET}|budjet|price|pricing|cost|charges|fees?|pay|paisa|paise|amount|rate|quote|₹|rs\\.?|inr)\\b|₹`, "i"),
     concrete: (c: string) => hasMoney(c),
     question: "What budget range have you planned for this?",
     options: ["Under ₹10,000", "₹10,000–25,000", "₹25,000–50,000", "Above ₹50,000"],
@@ -85,8 +103,8 @@ const S = {
     id: "revisions",
     label: "Number of revisions",
     category: "acceptance",
-    mention: /\b(?:revisions?|changes|iterations?|rounds?|corrections?|modifications?)\b/i,
-    concrete: (c: string) => countOf(c, "revisions?|rounds?|changes|iterations?|corrections?") || /\b(?:unlimited|no) revisions?\b/i.test(c),
+    mention: new RegExp(`\\b(?:(?:${T_REVISION})s?|revison?s?|changes|iterations?|rounds?|corrections?|modifications?)\\b`, "i"),
+    concrete: (c: string) => countOf(c, `(?:${T_REVISION})s?|revisons?|rounds?|changes|iterations?|corrections?`) || /\b(?:unlimited|no) revisions?\b/i.test(c),
     question: "How many rounds of changes should the price include?",
     options: ["1 round", "2 rounds", "3 rounds"],
     impact: { quote: 2, start: 0, rework: 2 },
@@ -95,9 +113,9 @@ const S = {
     id: "pages",
     label: "Pages / sections",
     category: "deliverable",
-    mention: /\b(?:pages?|sections?|home ?page|about(?: us)?|contact(?: us)?|services|gallery|landing page|one[- ]page|single[- ]page|menu page)\b/i,
+    mention: /\b(?:pages?|pgs?|sections?|home ?page|about(?: us)?|contact(?: us)?|services|gallery|landing page|one[- ]page|single[- ]page|menu page)\b/i,
     concrete: (c: string) =>
-      countOf(c, "pages?|sections?|screens?") ||
+      countOf(c, "pages?|pgs?|sections?|screens?") ||
       /\b(?:one|single|1)[- ]?page\b|landing page/i.test(c) ||
       (c.match(/\b(?:home|about|contact|services|gallery|menu|blog|faq|pricing|portfolio|team|careers)\b/gi)?.length ?? 0) >= 3,
     question: "How many pages do you need, and which ones (e.g. Home, About, Services, Contact)?",
@@ -119,7 +137,7 @@ const S = {
     label: "Look & feel / references",
     category: "design",
     mention:
-      /\b(?:design|look|style|theme|colou?rs?|template|reference|modern|clean|sleek|minimal|premium|attractive|beautiful|professional|eye-catching|stylish|trendy|achha|accha|nalla|vibe|feel)\b/i,
+      /\b(?:design|look|style|theme|colou?rs?|template|reference|modern|clean|sleek|minimal|premium|attractive|beautiful|professional|eye-catching|stylish|trendy|vibe|feel)\b|\b(?:achha|accha|acha) (?:sa|si|dikh\w*|lag\w*|look\w*|design)\b|\bnalla (?:irukanum|irukkanum|iruka|look\w*|design)\b/i,
     concrete: (c: string) =>
       URL_RE.test(c) || (COLOR_RE.test(c) && /\b(?:colou?rs?|theme|brand|palette)\b/i.test(c)) || /\b(?:brand guide|style guide|figma)\b/i.test(c),
     question: "Can you share 2–3 websites or designs you like, and any brand colours or logo?",
@@ -128,6 +146,7 @@ const S = {
   },
   hosting: {
     id: "hosting",
+    negatable: true,
     label: "Domain & hosting",
     category: "technical",
     mention: /\b(?:host(?:ing)?|domain|server|godaddy|hostinger|bigrock|vercel|netlify|web address|url)\b/i,
@@ -148,6 +167,7 @@ const S = {
   },
   payments: {
     id: "payments",
+    negatable: true,
     label: "Payments",
     category: "feature",
     mention: /\b(?:payments?|pay|checkout|upi|razorpay|cod|cash on delivery|gpay|paytm)\b/i,
@@ -158,6 +178,7 @@ const S = {
   },
   delivery: {
     id: "delivery",
+    negatable: true,
     label: "Delivery / shipping",
     category: "feature",
     mention: /\b(?:deliver(?:y|ies)|shipping|courier|pin ?code|pickup|dispatch)\b/i,
@@ -168,6 +189,7 @@ const S = {
   },
   admin: {
     id: "admin",
+    negatable: true,
     label: "Admin / self-updates",
     category: "feature",
     mention: /\b(?:admin|manage|update (?:products|prices|content)|cms|edit (?:myself|ourselves)|khud update)\b/i,
@@ -188,6 +210,7 @@ const S = {
   },
   accounts: {
     id: "accounts",
+    negatable: true,
     label: "User accounts / login",
     category: "feature",
     mention: /\b(?:login|log in|sign ?up|signup|account|register|otp|profile)\b/i,
@@ -198,6 +221,7 @@ const S = {
   },
   backend: {
     id: "backend",
+    negatable: true,
     label: "Data & admin backend",
     category: "technical",
     mention: /\b(?:database|backend|server|api|admin|data)\b/i,
@@ -208,6 +232,7 @@ const S = {
   },
   publishing: {
     id: "publishing",
+    negatable: true,
     label: "Store publishing",
     category: "responsibility",
     mention: /\b(?:publish|play ?store|app ?store|release|upload to store)\b/i,
@@ -336,6 +361,16 @@ const S = {
     options: ["Only me", "My team (with login)", "Public link"],
     impact: { quote: 1, start: 0, rework: 1 },
   },
+  creatives: {
+    id: "creatives",
+    label: "Social media / print creatives",
+    category: "deliverable",
+    mention: CREATIVES_RE,
+    concrete: (c: string) => countOf(c, CREATIVE_NOUNS),
+    question: "How many posts, banners or other creatives do you need, in which sizes, and is this one-time or monthly?",
+    options: ["One-time set", "Monthly (e.g. 12 posts)", "Festival/occasion posts"],
+    impact: { quote: 3, start: 1, rework: 1 },
+  },
   deliverables_generic: {
     id: "deliverables_generic",
     label: "Exact deliverables",
@@ -352,6 +387,8 @@ export interface ProjectType {
   label: string;
   /** Words that indicate this project type, with weights. */
   signals: [RegExp, number][];
+  /** A clear request for this kind of work, used to spot a second deliverable in the same request. */
+  extraSignal?: RegExp;
   slots: Slot[];
   deliverable: string;
 }
@@ -362,9 +399,10 @@ export const PROJECT_TYPES: ProjectType[] = [
     label: "Online store",
     deliverable: "E-commerce website",
     signals: [
-      [/\b(?:e-?commerce|online (?:store|shop)|sell (?:online|products)|shopify|woocommerce)\b/i, 4],
+      [new RegExp(`\\b(?:e-?commerce|${T_ECOMMERCE}|online (?:store|shop)|sell (?:online|products)|shopify|woocommerce)\\b`, "i"), 4],
       [/\b(?:cart|checkout|products?|catalog(?:ue)?)\b/i, 1.5],
     ],
+    extraSignal: /\b(?:e-?commerce (?:site|website|store)|online (?:store|shop)|shopify store|woocommerce)\b/i,
     slots: [S.products, S.payments, S.delivery, S.admin, S.pages, S.design, S.content, S.hosting, S.deadline, S.budget, S.acceptance, S.revisions],
   },
   {
@@ -376,6 +414,7 @@ export const PROJECT_TYPES: ProjectType[] = [
       [/\b(?:android|ios|play ?store|app ?store|flutter)\b/i, 2],
       [/\bapp\b/i, 1.5],
     ],
+    extraSignal: /\b(?:mobile app|android app|ios app|iphone app|an app|app banana|app venum)\b/i,
     slots: [S.platforms, S.functions, S.accounts, S.backend, S.design, S.content, S.publishing, S.deadline, S.budget, S.acceptance, S.revisions],
   },
   {
@@ -385,6 +424,7 @@ export const PROJECT_TYPES: ProjectType[] = [
     signals: [
       [/\b(?:logo|branding|brand identity|visiting card|business card|brand kit|letterhead)\b/i, 4],
     ],
+    extraSignal: /\b(?:logo|branding|brand identity|visiting cards?|business cards?|brand kit|letterhead)\b/i,
     slots: [S.brand_items, S.design, S.concepts, S.formats, S.revisions, S.deadline, S.budget, S.acceptance],
   },
   {
@@ -392,8 +432,9 @@ export const PROJECT_TYPES: ProjectType[] = [
     label: "Video editing",
     deliverable: "Edited video(s)",
     signals: [
-      [/\b(?:video|videos|reels?|youtube|shorts|editing|editor|vlog)\b/i, 3],
+      [new RegExp(`\\b(?:(?:${T_VIDEO})s?|reels?|youtube|shorts|editing|editor|vlog)\\b`, "i"), 3],
     ],
+    extraSignal: /\b(?:videos?|reels|youtube shorts|video editing|vlogs?)\b/i,
     slots: [S.video_count, S.duration, S.footage, S.video_style, S.video_format, S.deadline, S.budget, S.revisions, S.acceptance],
   },
   {
@@ -401,9 +442,10 @@ export const PROJECT_TYPES: ProjectType[] = [
     label: "Dashboard / reports",
     deliverable: "Dashboard",
     signals: [
-      [/\b(?:dashboard|power ?bi|tableau|analytics|mis report|reports? automation|looker)\b/i, 4],
+      [new RegExp(`\\b(?:${T_DASHBOARD}|power ?bi|tableau|analytics|mis report|reports? automation|looker)\\b`, "i"), 4],
       [/\b(?:kpis?|metrics|charts?)\b/i, 1.5],
     ],
+    extraSignal: /\b(?:dashboard|power ?bi dashboard|mis report)\b/i,
     slots: [S.data_source, S.metrics, S.refresh, S.dash_users, S.design, S.deadline, S.budget, S.acceptance],
   },
   {
@@ -411,9 +453,10 @@ export const PROJECT_TYPES: ProjectType[] = [
     label: "Website",
     deliverable: "Website",
     signals: [
-      [/\b(?:website|web ?site|webpage|web page|landing page|portfolio site|site)\b/i, 3],
+      [new RegExp(`\\b(?:${T_WEBSITE}|web ?site|webpage|web page|landing page|portfolio site|site)\\b`, "i"), 3],
       [/\b(?:wordpress|wix|webflow|domain|hosting)\b/i, 1],
     ],
+    extraSignal: new RegExp(`\\b(?:${T_WEBSITE}|web ?site|webpage|landing page)\\b`, "i"),
     slots: [S.pages, S.functions, S.design, S.content, S.hosting, S.deadline, S.budget, S.acceptance, S.revisions],
   },
   {
@@ -429,18 +472,72 @@ export function getProjectType(id: ProjectTypeId): ProjectType {
   return PROJECT_TYPES.find((p) => p.id === id) ?? PROJECT_TYPES[PROJECT_TYPES.length - 1];
 }
 
+// "I already have a logo", "reels for my website": the word is context, not the work asked for.
+const POSSESSED_BEFORE =
+  /\b(?:already (?:have|has|got)|(?:have|has|got) (?:a|an|the|our|my)|existing|current|old|for (?:my|our|the|his|her|their)|on (?:my|our|the)|from (?:my|our|the)|with (?:a|an|the|my|our))\s+(?:\S+\s+)?$/i;
+
 export function detectProjectType(text: string): { id: ProjectTypeId; score: number } {
   let best: { id: ProjectTypeId; score: number } = { id: "generic", score: 0 };
   for (const p of PROJECT_TYPES) {
     let score = 0;
     for (const [re, w] of p.signals) {
-      const m = text.match(new RegExp(re.source, "gi"));
-      if (m) score += w * Math.min(m.length, 3);
+      let n = 0;
+      for (const m of text.matchAll(new RegExp(re.source, "gi"))) {
+        if (n >= 3) break;
+        // Context mentions still count a little, so "redesign for my website" stays a website job.
+        score += POSSESSED_BEFORE.test(text.slice(Math.max(0, m.index! - 40), m.index!)) ? w * 0.25 : w;
+        n++;
+      }
     }
     if (score > best.score) best = { id: p.id, score };
   }
   return best;
 }
+
+// Words before a project word that make it context, not a request:
+// "for my website", "we already have an app", "website with product videos".
+const CONTEXT_BEFORE =
+  /\b(?:have|has|had|existing|current|already|old|my|our|their|for|on|from|in|into|to|with|of|share|send|provide|give|upload|embed|show|play|like)\b(?:\s+\S+){0,2}\s*$/i;
+
+/** Other kinds of work requested alongside the main one ("a logo AND a 5-page website"). */
+export function detectExtraTypes(text: string, primary: ProjectTypeId): ProjectTypeId[] {
+  const out: ProjectTypeId[] = [];
+  for (const p of PROJECT_TYPES) {
+    if (p.id === primary || p.id === "generic" || !p.extraSignal) continue;
+    // An online store already includes a website.
+    if ((primary === "ecommerce" && p.id === "website") || (primary === "website" && p.id === "ecommerce")) continue;
+    const re = new RegExp(p.extraSignal.source, "gi");
+    for (const m of text.matchAll(re)) {
+      const clauseStart = Math.max(text.lastIndexOf(",", m.index!), text.lastIndexOf(".", m.index!), text.lastIndexOf("\n", m.index!)) + 1;
+      if (CONTEXT_BEFORE.test(text.slice(Math.max(clauseStart, m.index! - 40), m.index!))) continue;
+      out.push(p.id);
+      break;
+    }
+  }
+  return out;
+}
+
+/** Every checklist decision that applies to an analysis: main type, extra types, extra deliverables. */
+export function analysisSlots(a: { projectType: ProjectTypeId; extraTypes?: ProjectTypeId[]; extraSlots?: string[] }): Slot[] {
+  const seen = new Set<string>();
+  const out: Slot[] = [];
+  const all = Object.values(S) as Slot[];
+  const add = (sl: Slot) => {
+    if (!seen.has(sl.id)) {
+      seen.add(sl.id);
+      out.push(sl);
+    }
+  };
+  getProjectType(a.projectType).slots.forEach(add);
+  for (const t of a.extraTypes ?? []) getProjectType(t).slots.forEach(add);
+  for (const id of a.extraSlots ?? []) {
+    const sl = all.find((x) => x.id === id);
+    if (sl) add(sl);
+  }
+  return out;
+}
+
+export const SLOTS = S;
 
 // ---------------- Feature dictionary ----------------
 

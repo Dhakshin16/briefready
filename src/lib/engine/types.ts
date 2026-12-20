@@ -61,6 +61,8 @@ export interface ReviewItem {
   downgraded?: boolean;
   /** Set when the user edited the item by hand. */
   edited?: boolean;
+  /** The client said this is NOT wanted ("no login"): a confirmed exclusion, listed as out of scope. */
+  excluded?: boolean;
 }
 
 export interface VagueHit {
@@ -115,6 +117,14 @@ export interface LanguageMix {
 export interface Analysis {
   projectType: ProjectTypeId;
   projectTypeLabel: string;
+  /** Other kinds of work asked for in the same request ("a logo and a website"). */
+  extraTypes?: ProjectTypeId[];
+  /** Extra checklist decisions added for this request (e.g. "creatives"). */
+  extraSlots?: string[];
+  /** True when the text does not look like a project request at all. */
+  notRequest?: boolean;
+  /** Parts of the text that read like instructions to an AI; never used as evidence. */
+  suspicious?: { start: number; end: number; quote: string }[];
   language: LanguageMix;
   items: ReviewItem[];
   vague: VagueHit[];

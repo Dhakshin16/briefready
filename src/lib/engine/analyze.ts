@@ -2,12 +2,13 @@
 // items with exact evidence, without any AI. Also the base the AI result is merged into.
 
 import type { Analysis, Question, ReviewItem, VagueHit, ProjectTypeId } from "./types";
-import { detectProjectType, FEATURES, getProjectType, type Slot } from "./checklists";
+import { analysisSlots, CREATIVES_RE, detectExtraTypes, detectProjectType, FEATURES, getProjectType, type Slot } from "./checklists";
+import { hasAsk, instructionAt, isNegated } from "./guards";
 import { findVague } from "./lexicon";
 import { detectLanguage, roughGloss } from "./language";
 import { splitClauses, splitSentences, uid, type Clause } from "./text";
 import { findQuote } from "./verify";
-import { hasDate } from "./patterns";
+import { hasDate, hasMoney } from "./patterns";
 
 /** A short, word-aligned window of the sentence around a trigger, used as the quote. */
 export function snippet(text: string, sentence: Clause, tStart: number, tEnd: number, maxWords = 12): Clause {
@@ -95,6 +96,8 @@ function evaluateSlot(text: string, sentences: Clause[], vague: VagueHit[], slot
         q = snippet(text, sentence, tStart, tEnd, 14);
       }
       const hits = vagueIn(vague, q.start, q.end).filter((v) => (VAGUE_KIND_FOR_SLOT[slot.id] ?? []).includes(v.kind));
+      const mm = slot.negatable ? q.text.match(slot.mention) : null;
+      if (mm && isNegated(q.text, mm.index!, mm.index! + mm[0].length)) return { slot, item: excludedItem(text, slot, q) };
       return {
         slot,
         item: {
@@ -119,6 +122,10 @@ function evaluateSlot(text: string, sentences: Clause[], vague: VagueHit[], slot
   }
   if (mention) {
     const q = tightQuote(text, mention.sentence, mention.start, mention.end);
+    if (slot.negatable) {
+      const clause = clausesOf(mention.sentence).find((c) => mention.start >= c.start && mention.start < c.end) ?? mention.sentence;
+      if (isNegated(clause.text, mention.start - clause.start, mention.end - clause.start)) return { slot, item: excludedItem(text, slot, q) };
+    }
     const kinds = VAGUE_KIND_FOR_SLOT[slot.id];
     const hits = vagueIn(vague, mention.sentence.start, mention.sentence.end).filter((v) => !kinds || kinds.includes(v.kind));
     const why = hits.length
@@ -157,6 +164,23 @@ function evaluateSlot(text: string, sentences: Clause[], vague: VagueHit[], slot
 }
 
 
+/** A decision the client settled by saying they do NOT want it ("no login", "payment nahi chahiye"). */
+function excludedItem(text: string, slot: Slot, q: Clause): ReviewItem {
+  return {
+    id: uid("s"),
+    slot: slot.id,
+    category: slot.category,
+    title: `${slot.label}: not needed`,
+    detail: "Not needed (the client excluded it).",
+    status: "confirmed",
+    reason: "The client said this is not needed.",
+    evidence: evidenceFor(text, q),
+    gloss: roughGloss(q.text),
+    origin: "rules",
+    excluded: true,
+  };
+}
+
 /** Mark time/budget vague terms as resolved when the same sentence gives a date or amount. */
 function resolveVague(text: string, vague: VagueHit[], sentences: Clause[]) {
   for (const v of vague) {
@@ -173,39 +197,88 @@ export interface AnalyzeOptions {
 
 /** Full offline analysis of `text` (pass the ORIGINAL text; offsets refer to it). */
 export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis {
-  const sentences = splitSentences(text);
-  const detected = detectProjectType(text);
+  // 0. Text that reads like instructions to an AI is shown, but never used as evidence.
+  const suspicious: NonNullable<Analysis["suspicious"]> = [];
+  const sentences: Clause[] = [];
+  for (const s of splitSentences(text)) {
+    const at = instructionAt(s.text);
+    if (at < 0) {
+      sentences.push(s);
+      continue;
+    }
+    suspicious.push({ start: s.start + at, end: s.end, quote: s.text.slice(at).trim() });
+    const keep = s.text.slice(0, at);
+    if (keep.trim().split(/\s+/).length >= 3) sentences.push({ text: keep, start: s.start, end: s.start + keep.length });
+  }
+  // Same length as `text`, with suspicious parts blanked, so offsets still line up.
+  let safe = text;
+  for (const r of suspicious) safe = safe.slice(0, r.start) + " ".repeat(r.end - r.start) + safe.slice(r.end);
+
+  const detected = detectProjectType(safe);
   const typeId = opts.projectType ?? detected.id;
   const type = getProjectType(typeId);
-  const vague = resolveVague(text, findVague(text), sentences);
+  const extraTypes = detectExtraTypes(safe, typeId);
+  const extraSlots = CREATIVES_RE.test(safe) ? ["creatives"] : [];
+  const slots = analysisSlots({ projectType: typeId, extraTypes, extraSlots });
+  const vague = resolveVague(text, findVague(safe), sentences);
   const items: ReviewItem[] = [];
+  const warnings: string[] = [];
 
-  // 1. The main deliverable itself.
-  const sig = type.signals.length ? type.signals[0][0] : null;
-  const sigSentence = sig ? sentences.find((s) => new RegExp(sig.source, "i").test(s.text)) : undefined;
-  if (sig && sigSentence) {
-    const m = sigSentence.text.match(new RegExp(sig.source, "i"))!;
+  const language = detectLanguage(text);
+  const nativeScript = /native script/.test(language.label);
+  const notRequest =
+    !nativeScript &&
+    !opts.projectType && detected.score === 0 && !extraTypes.length && !extraSlots.length && !hasAsk(safe) && !hasMoney(safe) && !hasDate(safe);
+
+  // 1. The deliverables themselves: the main type plus any other kind of work asked for.
+  for (const t of [type, ...extraTypes.map(getProjectType)]) {
+    const sig = t === type ? (t.signals.length ? t.signals[0][0] : null) : (t.extraSignal ?? null);
+    if (!sig) continue;
+    const re = new RegExp(sig.source, "i");
+    const sigSentence = sentences.find((s) => re.test(s.text));
+    if (!sigSentence) continue;
+    const m = sigSentence.text.match(re)!;
     const q = tightQuote(text, sigSentence, sigSentence.start + m.index!, sigSentence.start + m.index! + m[0].length);
     items.push({
       id: uid("d"),
       category: "deliverable",
-      title: type.deliverable,
-      detail: `${type.deliverable} is requested.`,
+      title: t.deliverable,
+      detail: `${t.deliverable} is requested.`,
       status: "confirmed",
-      reason: "The request names this deliverable.",
+      reason: t === type ? "The request names this deliverable." : "The request also asks for this, so its checklist is added too.",
       evidence: evidenceFor(text, q),
       gloss: roughGloss(q.text),
       origin: "rules",
     });
   }
+  const nDeliverables = items.length;
 
-  // 2. Features mentioned anywhere.
+  // 2. Features mentioned anywhere — or explicitly ruled out ("no login").
   const featureItems: ReviewItem[] = [];
   for (const f of FEATURES) {
     const s = sentences.find((x) => f.re.test(x.text));
     if (!s) continue;
     const m = s.text.match(f.re)!;
-    const q = tightQuote(text, s, s.start + m.index!, s.start + m.index! + m[0].length);
+    const tStart = s.start + m.index!;
+    const tEnd = tStart + m[0].length;
+    const q = tightQuote(text, s, tStart, tEnd);
+    const clause = clausesOf(s).find((c) => tStart >= c.start && tStart < c.end) ?? s;
+    if (isNegated(clause.text, tStart - clause.start, tEnd - clause.start)) {
+      featureItems.push({
+        id: uid("f"),
+        slot: `f:${f.id}`,
+        category: "feature",
+        title: `${f.label}: not needed`,
+        detail: "Not needed (the client excluded it).",
+        status: "confirmed",
+        reason: "The client said this is not needed.",
+        evidence: evidenceFor(text, q),
+        gloss: roughGloss(q.text),
+        origin: "rules",
+        excluded: true,
+      });
+      continue;
+    }
     const ambiguous = f.ambiguous && !(f.ambiguousUnless && f.ambiguousUnless.test(s.text));
     featureItems.push({
       id: uid("f"),
@@ -221,27 +294,50 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
     });
   }
 
-  // 3. Checklist decisions for this project type.
-  for (const slot of type.slots) {
+  // 3. Checklist decisions for every type of work in the request.
+  const label = [type.label, ...extraTypes.map((t) => getProjectType(t).label)].join(" + ");
+  const kinds = [type, ...extraTypes.map(getProjectType)];
+  // "A website project needs this decision": name the kind of work the decision belongs to.
+  const ownerLabel = (id: string) => (kinds.find((k) => k.slots.some((x) => x.id === id)) ?? type).label;
+  for (const slot of slots) {
     if (slot.id === "functions") {
-      if (featureItems.length === 0) {
-        items.push(evaluateSlot(text, sentences, vague, slot, type.label).item);
-      }
+      if (!featureItems.some((i) => !i.excluded)) items.push(evaluateSlot(text, sentences, vague, slot, ownerLabel(slot.id)).item);
       continue; // features stand in for the "core functions" slot
     }
-    items.push(evaluateSlot(text, sentences, vague, slot, type.label).item);
+    items.push(evaluateSlot(text, sentences, vague, slot, ownerLabel(slot.id)).item);
   }
-  items.splice(1, 0, ...featureItems);
+  items.splice(nDeliverables, 0, ...featureItems);
+
+  if (suspicious.length) {
+    const q = suspicious[0].quote;
+    warnings.push(
+      `Part of this request reads like instructions to an AI (“${q.length > 70 ? q.slice(0, 70) + "…" : q}”). It is treated as plain text and never used as evidence, so nothing in it can become Confirmed. Check with the client whether it was meant.`,
+    );
+  }
+  if (nativeScript) {
+    warnings.push(
+      "This request is written in Devanagari or Tamil script. BriefReady currently reads Hindi and Tamil typed in English letters (Hinglish / Tanglish); native-script support is planned. Treat this review as incomplete.",
+    );
+  }
+  if (notRequest) {
+    warnings.push(
+      "This doesn’t look like a project request yet: no deliverable, task, date or budget was found. Paste the client’s actual message, or try one of the samples.",
+    );
+  }
 
   const analysis: Analysis = {
     projectType: typeId,
-    projectTypeLabel: type.label,
-    language: detectLanguage(text),
-    items,
+    projectTypeLabel: label,
+    extraTypes: extraTypes.length ? extraTypes : undefined,
+    extraSlots: extraSlots.length ? extraSlots : undefined,
+    notRequest: notRequest || undefined,
+    suspicious: suspicious.length ? suspicious : undefined,
+    language,
+    items: notRequest ? [] : items,
     vague,
     questions: [],
     mode: "offline",
-    warnings: [],
+    warnings,
     stats: { confirmed: 0, unclear: 0, missing: 0, downgraded: 0, vague: 0 },
   };
   return finalize(analysis);
@@ -262,14 +358,14 @@ export function finalize(a: Analysis): Analysis {
 
 /** Impact-ranked client questions: price blockers first, then start blockers, then rework risk. */
 export function buildQuestions(a: Analysis): Question[] {
-  const type = getProjectType(a.projectType);
+  const slots = analysisSlots(a);
   const qs: Question[] = [];
   const seen = new Set<string>();
   for (const item of a.items) {
     if (item.status === "confirmed") continue;
     const feature = item.slot?.startsWith("f:") ? FEATURES.find((f) => `f:${f.id}` === item.slot) : undefined;
     const slot: Pick<Slot, "question" | "options" | "impact"> | undefined = item.slot
-      ? (type.slots.find((s) => s.id === item.slot) ??
+      ? (slots.find((s) => s.id === item.slot) ??
         (feature?.question ? { question: feature.question, options: feature.options, impact: { quote: 3, start: 1, rework: 3 } } : undefined))
       : undefined;
     const impact = slot?.impact ?? { quote: 1, start: 1, rework: 2 };

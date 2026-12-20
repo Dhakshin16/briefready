@@ -3,7 +3,7 @@
 // quote from the reply that code has verified.
 
 import type { Analysis, Assumption, ReviewItem } from "./types";
-import { getProjectType } from "./checklists";
+import { analysisSlots } from "./checklists";
 import { splitClauses, splitSentences, type Clause } from "./text";
 import { findQuote } from "./verify";
 import { finalize } from "./analyze";
@@ -74,7 +74,7 @@ export function reconcile(
   questionOrder: string[],
   assumptionOrder: string[],
 ): ReconcileResult {
-  const type = getProjectType(analysis.projectType);
+  const slots = analysisSlots(analysis);
   const items: ReviewItem[] = analysis.items.map((i) => ({ ...i }));
   const asm: Assumption[] = assumptions.map((a) => ({ ...a }));
   const changes: ReconcileChange[] = [];
@@ -121,7 +121,7 @@ export function reconcile(
       changes.push({ kind: "rejected", title: `A${line.aNum}`, quote: line.clause.text, detail: a.text });
       // "A2 no, I want 3 rounds": the correction itself may answer the question.
       const item = items.find((i) => keyOf(i) === a.slot);
-      const slot = item ? type.slots.find((x) => x.id === item.slot) : undefined;
+      const slot = item ? slots.find((x) => x.id === item.slot) : undefined;
       if (item && slot && item.status !== "confirmed" && slot.concrete(line.body)) {
         const part = line.body.replace(/^(?:no|nope|nahi|nahin|illa|venda|vendam)\b[\s,.:-]*/i, "").trim() || line.body;
         confirmItem(item, part, part, "answered", `The client corrected assumption A${line.aNum}.`);
@@ -167,7 +167,7 @@ export function reconcile(
       if (!item) unmatched.push(line.clause.text);
       continue;
     }
-    const slot = type.slots.find((s) => s.id === item.slot);
+    const slot = slots.find((s) => s.id === item.slot);
     const body = line.body.trim();
     if (!body) continue;
     const concrete = slot ? slot.concrete(body) : body.split(/\s+/).length >= 2;
@@ -191,7 +191,7 @@ export function reconcile(
   );
   for (const item of items) {
     if (item.status === "confirmed" || touched.has(keyOf(item))) continue;
-    const slot = type.slots.find((s) => s.id === item.slot);
+    const slot = slots.find((s) => s.id === item.slot);
     if (!slot) continue;
     for (const s of sentences) {
       if (!slot.concrete(s.text)) continue;

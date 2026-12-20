@@ -461,6 +461,8 @@ export default function BriefReadyApp() {
               )}
             </Card>
 
+            {!analysis.notRequest && (
+            <>
             <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               {/* Original text with evidence */}
               <div className="lg:sticky lg:top-20 lg:self-start">
@@ -858,6 +860,8 @@ export default function BriefReadyApp() {
                 </div>
               </div>
             </Card>
+            </>
+            )}
           </div>
         )}
 

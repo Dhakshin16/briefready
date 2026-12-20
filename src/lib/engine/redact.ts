@@ -1,7 +1,7 @@
 // Privacy-first redaction. Runs in the browser BEFORE any AI call, so the
 // AI provider never sees the client's email, phone number, UPI ID or name.
 
-export type PiiKind = "email" | "phone" | "upi" | "name" | "custom";
+export type PiiKind = "email" | "phone" | "upi" | "name" | "business" | "custom";
 
 export interface PiiHit {
   kind: PiiKind;
@@ -35,6 +35,20 @@ const UPI = /(?<![\w.@-])[A-Za-z0-9._-]{2,}@(?:ok[a-z]+|ybl|ibl|axl|apl|paytm|up
 // Indian mobile numbers (+91 optional, 10 digits starting 6-9) and other long digit runs.
 const PHONE = /(?<![\w+])(?:\+?91[\s-]?)?(?:[6-9]\d{2}[\s-]?\d{3}[\s-]?\d{4}|[6-9]\d{4}[\s-]?\d{5})(?!\d)|(?<![\w+])\+\d{1,3}[\s-]?\d{3,4}[\s-]?\d{3,4}[\s-]?\d{2,4}(?!\d)/g;
 
+// Indian landlines with an STD code: "044-24567890", "(0422) 234 5678", "080 4123 4567".
+const LANDLINE = /(?<![\w+/.-])\(?0\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,5}(?![\d/.-]\d|\d)/g;
+
+// Business names ending in a trade word: "Sri Lakshmi Traders", "Sharma Sweets", "Kavya Boutique".
+const BIZ_SUFFIX =
+  "Traders|Trading|Enterprises?|Pvt\\.?\\s*Ltd\\.?|Pvt\\.?|Ltd\\.?|Limited|LLP|Stores?|Bakery|Bakers|Boutique|Textiles|Silks|Agenc(?:y|ies)|Associates|Solutions|Technologies|Infotech|Industries|Clinic|Hospital|Restaurant|Cafe|Café|Hotel|Sweets|Jewellers|Jewelers|Constructions?|Foods|Studios?|Academy|Exports|Motors|Pharma|Medicals?|Opticals|Salon|Mart|Supermarket|Caterers|Events";
+const BIZ = new RegExp(`(?<![\\p{L}])((?:[A-Z][\\p{L}&'.-]*\\s+){1,3}(?:${BIZ_SUFFIX}))(?![\\p{L}])`, "gu");
+// Capitalised words that start a sentence or describe the request, not a name.
+const NOT_BIZ_WORDS = new Set(
+  "Need Want Looking For From New Online Website Web Hi Hello Hey Dear Please Kindly With And In At Of To Our My I We A An The Build Make Create Design Our Small Local Best Good Modern Simple Premium Home Bhai Sir Madam Can Could Would Will Is This That Your Logo App Shop Store".split(
+    " ",
+  ),
+);
+
 // Self-introductions in English, Hinglish and Tanglish: "I am Priya", "main Priya hoon", "en peru Kavya".
 const NAME_PATTERNS: RegExp[] = [
   /\b(?:[Ii] am|[Ii]'m|[Tt]his is|[Mm]y name is|[Mm]yself|[Rr]egards|[Tt]hanks|[Tt]hank you|[Cc]heers)[,:]?\s+([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20})?)/g,
@@ -62,6 +76,10 @@ export function detectPii(text: string, extraTerms: string[] = []): PiiHit[] {
   for (const m of text.matchAll(EMAIL)) add({ kind: "email", value: m[0], start: m.index!, end: m.index! + m[0].length });
   for (const m of text.matchAll(UPI)) add({ kind: "upi", value: m[0], start: m.index!, end: m.index! + m[0].length });
   for (const m of text.matchAll(PHONE)) add({ kind: "phone", value: m[0].trim(), start: m.index!, end: m.index! + m[0].trim().length });
+  for (const m of text.matchAll(LANDLINE)) {
+    const digits = m[0].replace(/\D/g, "").length;
+    if (digits >= 10 && digits <= 12) add({ kind: "phone", value: m[0], start: m.index!, end: m.index! + m[0].length });
+  }
   for (const re of NAME_PATTERNS) {
     for (const m of text.matchAll(re)) {
       const name = m[1];
@@ -70,6 +88,15 @@ export function detectPii(text: string, extraTerms: string[] = []): PiiHit[] {
       const start = m.index! + m[0].indexOf(name);
       add({ kind: "name", value: name, start, end: start + name.length });
     }
+  }
+  for (const m of text.matchAll(BIZ)) {
+    const words = m[1].split(/\s+/);
+    let skip = 0;
+    while (skip < words.length - 1 && NOT_BIZ_WORDS.has(words[skip])) skip++;
+    if (skip >= words.length - 1) continue; // only the trade word is left ("Need Bakery")
+    const value = words.slice(skip).join(" ");
+    const start = m.index! + m[1].indexOf(value);
+    add({ kind: "business", value, start, end: start + value.length });
   }
   // Repeat every detected name elsewhere in the text, plus user-marked terms.
   const terms = new Set<string>([
@@ -95,6 +122,7 @@ const TOKEN_LABEL: Record<PiiKind, string> = {
   phone: "PHONE",
   upi: "UPI",
   name: "NAME",
+  business: "BUSINESS",
   custom: "PRIVATE",
 };
 

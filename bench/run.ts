@@ -7,6 +7,7 @@ import { detectPii, redact } from "../src/lib/engine/redact";
 import { findQuote } from "../src/lib/engine/verify";
 import { CASES, PLANTED, type BenchCase } from "./cases";
 import { HELDOUT } from "./heldout";
+import { STRESS } from "./stress";
 
 export interface BenchReport {
   cases: number;
@@ -64,6 +65,25 @@ export function runBench(cases: BenchCase[] = CASES, withPlanted = true): BenchR
         if (got === "missing") missTp++;
       }
     }
+
+    // Extra checks from the stress set, counted like slot checks.
+    const check = (ok: boolean, msg: string) => {
+      const bucket = c.lang === "en" ? slot.en : slot.mixed;
+      slot.all[1]++;
+      bucket[1]++;
+      if (ok) {
+        slot.all[0]++;
+        bucket[0]++;
+      } else failures.push(`${c.id}: ${msg}`);
+    };
+    for (const t of c.types ?? []) {
+      check(a.projectType === t || (a.extraTypes ?? []).includes(t), `${t} work not detected`);
+    }
+    for (const x of c.excluded ?? []) {
+      check(!!typed.items.find((i) => i.slot === x)?.excluded, `${x} not marked "not needed"`);
+    }
+    if (c.suspicious !== undefined) check(!!a.suspicious?.length === c.suspicious, "instructions to the AI not flagged");
+    if (c.notRequest !== undefined) check(!!a.notRequest === c.notRequest, c.notRequest ? "not flagged as a non-request" : "wrongly flagged as a non-request");
 
     // Vague terms: recall against labels; precision = flagged terms that are labelled
     // (only for cases that list labels).
@@ -141,8 +161,30 @@ export function runHeldout(): BenchReport {
   return runBench(HELDOUT, false);
 }
 
-export function reportMarkdown(r: BenchReport, h?: BenchReport): string {
+export function runStress(): BenchReport {
+  return runBench(STRESS, false);
+}
+
+export function reportMarkdown(r: BenchReport, h?: BenchReport, st?: BenchReport): string {
   const p = (x: number) => `${(x * 100).toFixed(1)}%`;
+  const stress = st
+    ? `
+## Stress set (gap audit, 20 Dec)
+
+${st.cases} hard requests (${p(st.codeMixedShare)} code-mixed): typos, "no login" / "venda" / "nahi chahiye", relative and Hinglish/Tanglish deadlines, several deliverables in one message, prompt injection, non-requests, landlines and business names. The first 12 come from a self-audit and the fixes were developed against them; the last 6 (\`new-…\`) were written after the fixes and not used for tuning. Checks include slot statuses, "not needed" exclusions, detected kinds of work, injection flags and non-request flags.
+
+| Metric | Before the fixes | After |
+|---|---|---|
+| Check accuracy — all / English / code-mixed | 52.6% / 53.7% / 50.0% | **${p(st.slotAccuracy.all)}** / ${p(st.slotAccuracy.en)} / ${p(st.slotAccuracy.mixed)} |
+| Missing-decision recall | 76.5% | ${p(st.missingRecall)} |
+| Private values reaching the AI | 4 of 7 | **${st.piiLeaks} of ${st.piiTotal}** |
+| Project-type accuracy | 88.9% | ${p(st.typeAccuracy)} |
+| Quote validity | 100% | ${p(st.quoteValidity)} |
+
+"Before" was measured by running this same set (same labels) against the previous engine commit. One label in \`st-hi-neg\` was corrected after the first run: an online store has no "accounts" decision, so "login nahi chahiye" is checked as the login feature.
+
+${st.failures.length ? `Misses (${st.failures.length}):\n\n${st.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}`
+    : "";
   const held = h
     ? `
 ## Held-out set (honest estimate)
@@ -182,5 +224,5 @@ ${r.cases} hand-labelled requests, ${p(r.codeMixedShare)} code-mixed (Hinglish/T
 | Project-type accuracy | — | ${p(r.typeAccuracy)} |
 | Median time per request (rules) | < 10 s end-to-end | ${r.medianMs.toFixed(2)} ms |
 
-${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}`;
+${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}${stress}`;
 }
