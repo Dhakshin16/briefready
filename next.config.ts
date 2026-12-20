@@ -1,9 +1,14 @@
 import type { NextConfig } from "next";
 
+// PAGES=1 builds a static copy for GitHub Pages (no server: the offline
+// rule engine runs in the browser; AI mode needs the server deployment).
+const pages = process.env.PAGES === "1";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Static export does not support Cache Components yet.
+  cacheComponents: !pages,
+  partialPrefetching: !pages,
+  ...(pages ? { output: "export" as const, basePath: "/briefready", trailingSlash: true, images: { unoptimized: true } } : {}),
   turbopack: {
     rules: {
       "*.css": {

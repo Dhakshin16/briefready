@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "bench": "vitest run bench"
+    "bench": "vitest run bench",
+    "deploy:pages": "bash scripts/deploy-pages.sh"
   },
   "dependencies": {
     "next": "16.5.3",
