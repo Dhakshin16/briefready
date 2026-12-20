@@ -29,7 +29,6 @@ export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}):
   const type = getProjectType(base.projectType);
   const slotIds = new Set(type.slots.map((s) => s.id));
   const items: ReviewItem[] = base.items.map((i) => ({ ...i }));
-  let downgraded = 0;
   const firewall: NonNullable<Analysis["firewall"]> = [];
 
   for (const raw of ai.items) {
@@ -52,7 +51,7 @@ export function mergeAi(red: Redaction, ai: AiResultT, opts: MergeOptions = {}):
     if (!evidence?.verified) {
       if (status === "confirmed") {
         wasDowngraded = true;
-        downgraded++;
+
         firewall.push({
           title: restore(raw.title, red),
           quote: evidence?.quote ?? "",

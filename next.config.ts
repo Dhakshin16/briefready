@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   // Static export does not support Cache Components yet.
   cacheComponents: !pages,
   partialPrefetching: !pages,
+  devIndicators: false,
   ...(pages ? { output: "export" as const, basePath: "/briefready", trailingSlash: true, images: { unoptimized: true } } : {}),
   turbopack: {
     rules: {

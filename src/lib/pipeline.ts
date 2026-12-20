@@ -29,7 +29,7 @@ export function privacyScan(text: string, extraPrivate: string[] = [], allowValu
   return { hits, redaction: redact(text, hits) };
 }
 
-function plantedFakes(red: Redaction): AiResultT["items"] {
+export function plantedFakes(red: Redaction): AiResultT["items"] {
   return [
     {
       slot: "budget",

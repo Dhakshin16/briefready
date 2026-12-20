@@ -12,6 +12,7 @@ import { reconcile, type ReconcileChange } from "@/lib/engine/reconcile";
 import { uid } from "@/lib/engine/text";
 import { privacyScan, runPipeline } from "@/lib/pipeline";
 import { SAMPLES } from "@/lib/samples";
+import { buildDemo } from "@/lib/demo";
 import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draft } from "@/lib/storage";
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
@@ -84,9 +85,12 @@ export default function BriefReadyApp() {
 
   // Load saved work + AI availability.
   useEffect(() => {
+    const qs = new URLSearchParams(window.location.search);
+    const demo = qs.get("demo");
     const cur = loadCurrent<Snapshot>();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage
-    if (cur) setS({ ...EMPTY, ...cur });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage / demo link
+    if (demo) setS({ ...EMPTY, ...buildDemo(demo, { stage: qs.get("stage"), firewall: qs.get("firewall") === "1" }) });
+    else if (cur) setS({ ...EMPTY, ...cur });
     setDrafts(listDrafts<Snapshot>());
     setLoaded(true);
     fetch("/api/analyze")
@@ -290,7 +294,18 @@ export default function BriefReadyApp() {
             <h1 className="text-xl font-semibold text-slate-900">
               <span className="mr-2 text-indigo-600">1</span>Paste the client&apos;s request
             </h1>
-            <p className="text-xs text-slate-500">English, Hinglish or Tanglish — WhatsApp style is fine.</p>
+            <p className="text-xs text-slate-500">
+              English, Hinglish or Tanglish — WhatsApp style is fine.{" "}
+              <button
+                className="font-medium text-indigo-700 hover:underline"
+                onClick={() => {
+                  setS({ ...EMPTY, ...buildDemo("hinglish") });
+                  setTimeout(() => reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+                }}
+              >
+                See a fully worked example →
+              </button>
+            </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {SAMPLES.map((x) => (

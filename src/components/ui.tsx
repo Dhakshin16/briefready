@@ -33,7 +33,7 @@ export const STATUS_META: Record<Status, { label: string; icon: string; pill: st
 export function StatusPill({ status, count }: { status: Status; count?: number }) {
   const m = STATUS_META[status];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${m.pill}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${m.pill}`}>
       <span aria-hidden className="font-bold">{m.icon}</span>
       {m.label}
       {count !== undefined && <span className="tabular-nums">· {count}</span>}

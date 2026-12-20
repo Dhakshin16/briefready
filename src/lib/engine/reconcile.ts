@@ -119,6 +119,13 @@ export function reconcile(
       a.replyQuote = line.clause.text;
       a.correction = line.body;
       changes.push({ kind: "rejected", title: `A${line.aNum}`, quote: line.clause.text, detail: a.text });
+      // "A2 no, I want 3 rounds": the correction itself may answer the question.
+      const item = items.find((i) => keyOf(i) === a.slot);
+      const slot = item ? type.slots.find((x) => x.id === item.slot) : undefined;
+      if (item && slot && item.status !== "confirmed" && slot.concrete(line.body)) {
+        const part = line.body.replace(/^(?:no|nope|nahi|nahin|illa|venda|vendam)\b[\s,.:-]*/i, "").trim() || line.body;
+        confirmItem(item, part, part, "answered", `The client corrected assumption A${line.aNum}.`);
+      }
     } else unmatched.push(line.clause.text);
   }
 

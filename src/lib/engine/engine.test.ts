@@ -150,9 +150,21 @@ describe("assumption register + reconciliation", () => {
     const after = (s: string) => r.analysis.items.find((i) => i.slot === s)!;
     expect(after("revisions").status).toBe("confirmed");
     expect(after("revisions").evidence?.source).toBe("reply");
-    expect(after("hosting").status).not.toBe("confirmed");
+    // Rejected assumption, but the correction itself answers the question.
+    expect(after("hosting").status).toBe("confirmed");
+    expect(after("hosting").evidence?.quote).toBe("I already have hosting");
     expect(after("pages").status).toBe("confirmed");
     expect(after("deadline").status).toBe("confirmed");
+  });
+  it("confirms the client's correction when they reject an assumption", () => {
+    const a = analyzeRules("Build a modern website quickly");
+    const asm = [makeAssumption(byTitle(a, "hosting")), makeAssumption(byTitle(a, "revisions"))];
+    const msg = clientMessage(a, asm, "en");
+    const r = reconcile(a, asm, "A2 no, I want 3 rounds", msg.questionOrder, msg.assumptionOrder);
+    expect(r.assumptions[1].status).toBe("rejected");
+    const rev = r.analysis.items.find((i) => i.slot === "revisions")!;
+    expect(rev.status).toBe("confirmed");
+    expect(rev.evidence?.quote).toBe("I want 3 rounds");
   });
   it("supports Hinglish blanket approval", () => {
     const a = analyzeRules("Build a modern website quickly");

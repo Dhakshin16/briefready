@@ -130,7 +130,7 @@ const S = {
     id: "hosting",
     label: "Domain & hosting",
     category: "technical",
-    mention: /\b(?:host(?:ing)?|domain|server|godaddy|hostinger|bigrock|vercel|netlify|\.com|\.in)\b/i,
+    mention: /\b(?:host(?:ing)?|domain|server|godaddy|hostinger|bigrock|vercel|netlify|web address|url)\b/i,
     concrete: (c: string) => URL_RE.test(c) || /\b(?:we have|already have|hamare paas|enkitta)\b.*\b(?:domain|hosting)\b/i.test(c),
     question: "Do you already have a domain name and hosting, or should I arrange them?",
     options: ["I have both", "I have a domain only", "Please arrange both"],
