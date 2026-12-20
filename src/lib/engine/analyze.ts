@@ -2,7 +2,7 @@
 // items with exact evidence, without any AI. Also the base the AI result is merged into.
 
 import type { Analysis, Question, ReviewItem, VagueHit, ProjectTypeId } from "./types";
-import { detectProjectType, FEATURES, getProjectType, PROJECT_TYPES, type Slot } from "./checklists";
+import { detectProjectType, FEATURES, getProjectType, type Slot } from "./checklists";
 import { findVague } from "./lexicon";
 import { detectLanguage, roughGloss } from "./language";
 import { splitClauses, splitSentences, uid, type Clause } from "./text";
@@ -80,7 +80,7 @@ interface SlotResult {
   slot: Slot;
 }
 
-function evaluateSlot(text: string, sentences: Clause[], vague: VagueHit[], slot: Slot): SlotResult {
+function evaluateSlot(text: string, sentences: Clause[], vague: VagueHit[], slot: Slot, typeLabel: string): SlotResult {
   let mention: { sentence: Clause; start: number; end: number } | undefined;
   for (const sentence of sentences) {
     // Concrete beats a mere mention.
@@ -150,16 +150,12 @@ function evaluateSlot(text: string, sentences: Clause[], vague: VagueHit[], slot
       title: slot.label,
       detail: "",
       status: "missing",
-      reason: `Every ${slotOwner(slot)} needs this decision, and the request does not mention it.`,
+      reason: `A ${typeLabel.toLowerCase()} project needs this decision, and the request does not mention it.`,
       origin: "checklist",
     },
   };
 }
 
-function slotOwner(slot: Slot) {
-  const t = PROJECT_TYPES.find((p) => p.slots.includes(slot));
-  return t ? `${t.label.toLowerCase()} project` : "project";
-}
 
 /** Mark time/budget vague terms as resolved when the same sentence gives a date or amount. */
 function resolveVague(text: string, vague: VagueHit[], sentences: Clause[]) {
@@ -229,11 +225,11 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
   for (const slot of type.slots) {
     if (slot.id === "functions") {
       if (featureItems.length === 0) {
-        items.push(evaluateSlot(text, sentences, vague, slot).item);
+        items.push(evaluateSlot(text, sentences, vague, slot, type.label).item);
       }
       continue; // features stand in for the "core functions" slot
     }
-    items.push(evaluateSlot(text, sentences, vague, slot).item);
+    items.push(evaluateSlot(text, sentences, vague, slot, type.label).item);
   }
   items.splice(1, 0, ...featureItems);
 

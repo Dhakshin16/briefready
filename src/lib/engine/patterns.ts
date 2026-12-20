@@ -9,11 +9,12 @@ export const DATE_RE = new RegExp(
   [
     `\\b\\d{1,2}(?:st|nd|rd|th)?\\s*(?:of\\s+)?(?:${MONTHS})\\b`,
     `\\b(?:${MONTHS})\\s+\\d{1,2}(?:st|nd|rd|th)?\\b`,
-    `\\b\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?\\b`,
+    `\\b\\d{1,2}[/.]\\d{1,2}(?:[/.]\\d{2,4})?\\b`,
+    `\\b\\d{1,2}-\\d{1,2}-\\d{2,4}\\b`,
     `\\b\\d{4}-\\d{2}-\\d{2}\\b`,
     `\\b(?:by|before|on|till|until)\\s+(?:next\\s+)?(?:${DAYS})\\b`,
     `\\b(?:within|in|under)\\s+(?:\\d+|one|two|three|four|five|six|seven|ten)\\s*(?:days?|weeks?|months?|din|hafte|mahine|naal|vaaram)\\b`,
-    `\\b\\d+\\s*(?:days?|weeks?|din|hafte|naal)\\s*(?:mein|me|la|kulla|within)\\b`,
+    `\\b(?:\\d+|ek|do|teen|char|rendu|moonu)\\s*(?:days?|weeks?|months?|din|hafte|mahine|mahina|naal|vaaram|maasam)\\s*(?:mein|me|la|kulla|within|ke andar)\\b`,
     `\\b(?:diwali|pongal|christmas|new year|holi|onam|eid)\\b`,
   ].join("|"),
   "i",
@@ -32,7 +33,8 @@ export const PLATFORM_RE =
 
 export const PAYMENT_RE = /\b(?:razorpay|upi|paytm|phonepe|gpay|google pay|stripe|paypal|cash on delivery|cod|card payments?|net ?banking)\b/i;
 
-export const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+\.(?:com|in|co|io|org|net)\b/i;
+// Website references (not email addresses).
+export const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|(?<![@.\w-])[a-z0-9-]+\.(?:com|in|co|io|org|net)\b(?!@)/i;
 
 export const ASPECT_RE = /\b(?:16:9|9:16|1:1|4:5|vertical|horizontal|portrait|landscape|reels? format|shorts format|1080p|4k)\b/i;
 

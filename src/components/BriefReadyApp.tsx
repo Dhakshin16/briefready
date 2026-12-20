@@ -182,15 +182,21 @@ export default function BriefReadyApp() {
   }
 
   function sampleReply(): string {
-    if (!autoMsg) return "";
+    if (!autoMsg || !analysis) return "";
     const lines: string[] = [];
     autoMsg.questionOrder.slice(0, 3).forEach((slot, i) => {
-      const q = analysis?.questions.find((x) => (x.slot ?? x.itemId) === slot);
+      const q = analysis.questions.find((x) => (x.slot ?? x.itemId) === slot);
       const opt = q?.options?.find((o) => !o.includes("___")) ?? q?.options?.[0];
-      if (opt) lines.push(`${i + 1}. ${slot === "deadline" ? "by 15 Feb" : slot === "budget" ? "₹20,000" : opt}`);
+      const answer = slot === "deadline" ? "by 15 Feb" : slot === "budget" ? "₹20,000" : opt;
+      if (answer) lines.push(`${i + 1}. ${answer}`);
     });
-    if (autoMsg.assumptionOrder.length) lines.push("A1 ok");
-    if (autoMsg.assumptionOrder.length > 1) lines.push("A2 no, I want 3 rounds");
+    const pending = s.assumptions.filter((a) => a.status === "pending");
+    autoMsg.assumptionOrder.forEach((id, n) => {
+      const a = pending.find((x) => x.id === id);
+      if (n === 0) lines.push(`A${n + 1} ok`);
+      else if (a?.slot === "revisions") lines.push(`A${n + 1} no, I want 3 rounds`);
+    });
+    if (autoMsg.assumptionOrder.length > 1) lines.push("Baaki sab theek hai.");
     return lines.join("\n");
   }
 

@@ -137,8 +137,21 @@ export const LEXICON: VagueEntry[] = [
 const SORTED = [...LEXICON].sort((a, b) => b.term.length - a.term.length);
 const COMPILED = SORTED.map((e) => ({ e, re: wordRe(e.term) }));
 
+// "about 40 products", "roughly 3 weeks": approximations before a number.
+const APPROX = /(?<![\p{L}])(?:about|roughly|nearly|approx\.?|lagbhag|takriban)(?=\s+(?:₹|rs\.?\s*)?\d)/giu;
+
 export function findVague(text: string): VagueHit[] {
   const hits: VagueHit[] = [];
+  for (const m of text.matchAll(APPROX)) {
+    hits.push({
+      term: m[0],
+      lang: /lagbhag|takriban/i.test(m[0]) ? "hi" : "en",
+      kind: "quantity",
+      why: `“${m[0]}” makes the number approximate — confirm the exact figure.`,
+      start: m.index!,
+      end: m.index! + m[0].length,
+    });
+  }
   for (const { e, re } of COMPILED) {
     re.lastIndex = 0;
     for (const m of text.matchAll(re)) {

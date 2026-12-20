@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench": "vitest run bench"
   },
   "dependencies": {
     "next": "16.5.3",

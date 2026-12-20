@@ -36,7 +36,7 @@ export interface Slot {
 }
 
 const PROVIDES =
-  /\b(?:we|i|client|hum|main|naan|naanga|nanga|our team)\s+(?:will\s+|shall\s+|can\s+)?(?:provide|give|send|share|supply|write|denge|de denge|bhej denge|bhejenge|de dunga|tharen|tharom|kudukaren|anuppuren)\b|\b(?:provided by|from our side|humari taraf se|hum denge|we have (?:the )?(?:content|photos|images|text|logo))\b|\b(?:you|aap|neenga)\s+(?:will\s+|should\s+)?(?:write|create|arrange|source)\b/i;
+  /\b(?:we|i|client|hum|main|naan|naanga|nanga|our team)\s+(?:will\s+|shall\s+|can\s+)?(?:provide|give|send|share|supply|write|denge|de denge|bhej denge|bhejenge|de dunga|de dungi|bhej dunga|bhej dungi|bhejunga|bhejungi|dunga|dungi|tharen|tharom|kudukaren|anuppuren|anupuren)\b|\b(?:provided by|from our side|humari taraf se|hum denge|we have (?:the )?(?:content|photos|images|text|logo))\b|\b(?:you|aap|neenga)\s+(?:will\s+|should\s+)?(?:write|create|arrange|source)\b/i;
 
 const S = {
   deadline: {
@@ -119,8 +119,9 @@ const S = {
     label: "Look & feel / references",
     category: "design",
     mention:
-      /\b(?:design|look|style|theme|colou?rs?|template|reference|modern|clean|sleek|minimal|premium|attractive|beautiful|professional|achha|accha|nalla|vibe|feel)\b/i,
-    concrete: (c: string) => URL_RE.test(c) || COLOR_RE.test(c) || /\b(?:brand guide|style guide|figma)\b/i.test(c),
+      /\b(?:design|look|style|theme|colou?rs?|template|reference|modern|clean|sleek|minimal|premium|attractive|beautiful|professional|eye-catching|stylish|trendy|achha|accha|nalla|vibe|feel)\b/i,
+    concrete: (c: string) =>
+      URL_RE.test(c) || (COLOR_RE.test(c) && /\b(?:colou?rs?|theme|brand|palette)\b/i.test(c)) || /\b(?:brand guide|style guide|figma)\b/i.test(c),
     question: "Can you share 2–3 websites or designs you like, and any brand colours or logo?",
     options: ["I'll send reference links", "Use my logo/colours", "You suggest 2 options"],
     impact: { quote: 1, start: 2, rework: 3 },

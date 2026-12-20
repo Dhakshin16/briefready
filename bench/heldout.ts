@@ -1,0 +1,108 @@
+// Held-out cases: written AFTER the engine was tuned on cases.ts and NOT used
+// for tuning. Their score is reported separately as the honest estimate.
+
+import type { BenchCase } from "./cases";
+
+export const HELDOUT: BenchCase[] = [
+  {
+    id: "ho-en-ngo",
+    lang: "en",
+    text: "Our NGO wants a website to show our projects and accept donations. Nothing fancy. We'd like it live by 1 April.",
+    type: "website",
+    expect: { deadline: "confirmed", pages: "missing", budget: "missing", content: "missing" },
+    vague: ["Nothing fancy"],
+  },
+  {
+    id: "ho-en-portfolio",
+    lang: "en",
+    text: "Single page portfolio for a photographer, with a gallery and contact form. Black and white colour theme. Budget ₹10,000.",
+    type: "website",
+    expect: { pages: "confirmed", design: "confirmed", budget: "confirmed", deadline: "missing", revisions: "missing" },
+  },
+  {
+    id: "ho-en-pharmacy",
+    lang: "en",
+    text: "Need an app for my pharmacy so customers can upload prescriptions and order medicines. Android first. Should be fast and secure.",
+    type: "mobile_app",
+    expect: { platforms: "confirmed", budget: "missing", deadline: "missing", backend: "missing" },
+    vague: ["fast", "secure"],
+  },
+  {
+    id: "ho-en-brand",
+    lang: "en",
+    text: "Complete branding for a new tea brand: logo, packaging and visiting cards. Some earthy feel. 2 revisions max.",
+    type: "branding",
+    expect: { brand_items: "confirmed", revisions: "confirmed", design: "unclear", budget: "missing", deadline: "missing" },
+    vague: ["Some"],
+  },
+  {
+    id: "ho-en-wedding",
+    lang: "en",
+    text: "Edit my wedding video into a 5 minute highlight film, cinematic style, by next Friday. Footage is around 3 hours.",
+    type: "video",
+    expect: { duration: "confirmed", deadline: "confirmed", video_style: "unclear", budget: "missing" },
+    vague: ["around"],
+  },
+  {
+    id: "ho-hi-gym",
+    lang: "hinglish",
+    text: "Gym ke liye website chahiye, 3 pages, membership plans dikhane hain. Budget 8000. Content aap hi likh do.",
+    type: "website",
+    expect: { pages: "confirmed", budget: "confirmed", deadline: "missing", revisions: "missing" },
+  },
+  {
+    id: "ho-hi-store",
+    lang: "hinglish",
+    text: "Mithai ki online shop banani hai, 50 products, cash on delivery aur UPI dono. Delivery sirf Jaipur city mein. Diwali se pehle chahiye.",
+    type: "ecommerce",
+    expect: { products: "confirmed", payments: "confirmed", deadline: "confirmed", budget: "missing", admin: "missing" },
+  },
+  {
+    id: "ho-hi-vague",
+    lang: "hinglish",
+    text: "Kuch accha sa design kar do mere cafe ke Instagram page ke liye, jaldi chahiye, budget kam hai.",
+    type: "generic",
+    expect: { deadline: "unclear", budget: "unclear" },
+    vague: ["accha sa", "jaldi", "budget kam"],
+  },
+  {
+    id: "ho-hi-app",
+    lang: "hinglish",
+    text: "Mera ek food delivery app idea hai Zomato jaisa. iOS aur Android dono pe chahiye. Paisa ka baad mein dekhenge.",
+    type: "mobile_app",
+    expect: { platforms: "confirmed", budget: "missing", deadline: "missing", accounts: "missing" },
+  },
+  {
+    id: "ho-ta-school",
+    lang: "tanglish",
+    text: "Enga school ku website venum, admission form um irukanum. 6 pages. Content naanga tharom. Next month launch.",
+    type: "website",
+    expect: { pages: "confirmed", content: "confirmed", deadline: "unclear", budget: "missing" },
+    vague: ["Next month"],
+  },
+  {
+    id: "ho-ta-reels",
+    lang: "tanglish",
+    text: "Enga restaurant ku weekly 3 reels venum, Instagram ku. Footage neenga shoot pannanum. Budget per month 15k.",
+    type: "video",
+    expect: { video_count: "confirmed", video_format: "confirmed", budget: "confirmed", duration: "missing" },
+  },
+  {
+    id: "ho-ta-logo",
+    lang: "tanglish",
+    text: "Oru tuition centre ku logo pannanum, simple-aa irukanum, blue colour la. Rendu naal la venum. Ph 9443012345",
+    type: "branding",
+    expect: { design: "unclear", deadline: "confirmed", concepts: "missing", budget: "missing" },
+    vague: ["simple-aa"],
+    pii: ["9443012345"],
+  },
+  {
+    id: "ho-ta-shop",
+    lang: "tanglish",
+    text: "Mobile accessories online store venum, Razorpay payment, around 300 products. Romba seekiram venum anna. Mail: arun.mobiles@yahoo.com",
+    type: "ecommerce",
+    expect: { payments: "confirmed", products: "unclear", deadline: "unclear", budget: "missing" },
+    vague: ["around", "seekiram"],
+    pii: ["arun.mobiles@yahoo.com"],
+  },
+];
