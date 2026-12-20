@@ -3,7 +3,7 @@
 **Paste one vague client request — get a verified draft brief.**
 Built by **Dhakshin N** (team **IntelliBuild**, Amrita Vishwa Vidyapeetham, Coimbatore) for CodeUnited India 2026, Round 2.
 
-**Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser)
+**Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser) · **Worked example:** https://dhakshin16.github.io/briefready/?demo=hinglish · **Round 2 report (PDF):** [docs/BriefReady_Round2_Report.pdf](docs/BriefReady_Round2_Report.pdf)
 
 BriefReady separates what the client actually said (**Confirmed**) from vague wording (**Unclear**) and decisions nobody mentioned (**Missing**). Every confirmed point carries the client's exact words, checked by code. It then writes an editable brief, a deliverables checklist and a prioritised message to the client, and updates everything when the client replies.
 
