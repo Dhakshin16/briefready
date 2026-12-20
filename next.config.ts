@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   cacheComponents: !pages,
   partialPrefetching: !pages,
   devIndicators: false,
+  // Lets the page skip the AI status check and RSC prefetches that a static host cannot answer.
+  env: { NEXT_PUBLIC_STATIC_EXPORT: pages ? "1" : "" },
   ...(pages ? { output: "export" as const, basePath: "/briefready", trailingSlash: true, images: { unoptimized: true } } : {}),
   turbopack: {
     rules: {

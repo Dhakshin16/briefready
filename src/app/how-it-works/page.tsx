@@ -19,7 +19,7 @@ const steps = [
 export default function HowItWorks() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
-      <Link href="/" className="text-sm font-medium text-indigo-700 hover:underline">
+      <Link href="/" prefetch={process.env.NEXT_PUBLIC_STATIC_EXPORT === "1" ? false : undefined} className="text-sm font-medium text-indigo-700 hover:underline">
         ← Back to BriefReady
       </Link>
       <h1 className="mt-4 text-3xl font-semibold text-slate-900">How BriefReady works</h1>

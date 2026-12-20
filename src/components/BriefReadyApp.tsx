@@ -17,6 +17,8 @@ import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draf
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
 import { ConflictsPanel } from "./ConflictsPanel";
+
+const STATIC_EXPORT = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
 import { ItemCard } from "./ItemCard";
 import { Markdown, toPlainText } from "./Markdown";
 
@@ -94,6 +96,8 @@ export default function BriefReadyApp() {
     else if (cur) setS({ ...EMPTY, ...cur });
     setDrafts(listDrafts<Snapshot>());
     setLoaded(true);
+    // The static GitHub Pages build has no server route: don't ask it (avoids a 404 in the console).
+    if (STATIC_EXPORT) return;
     fetch("/api/analyze")
       .then((r) => r.json())
       .then((d) => setAiReady(Boolean(d.ai)))
@@ -244,7 +248,7 @@ export default function BriefReadyApp() {
             >
               {aiReady === null ? "Checking AI…" : aiReady ? "AI + code verification" : "Offline rule engine"}
             </span>
-            <Link href="/how-it-works" className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
+            <Link href="/how-it-works" prefetch={STATIC_EXPORT ? false : undefined} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
               How it works
             </Link>
             <div className="relative">
