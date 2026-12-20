@@ -3,9 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
-TMP=$(mktemp -d)
-mv src/app/api "$TMP/api"
-trap 'mv "$TMP/api" "$ROOT/src/app/api"' EXIT
+ROUTE=src/app/api/analyze/route.ts
+# Static hosting has no server: hide the AI route during this build only.
+mv "$ROUTE" "$ROUTE.off"
+trap 'mv "$ROOT/$ROUTE.off" "$ROOT/$ROUTE"' EXIT
 rm -rf out
 PAGES=1 npx next build
 touch out/.nojekyll
