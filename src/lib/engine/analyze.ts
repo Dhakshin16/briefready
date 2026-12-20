@@ -9,6 +9,7 @@ import { detectLanguage, roughGloss } from "./language";
 import { splitClauses, splitSentences, uid, type Clause } from "./text";
 import { findQuote } from "./verify";
 import { hasDate, hasMoney } from "./patterns";
+import { findConflicts } from "./conflicts";
 
 /** A short, word-aligned window of the sentence around a trigger, used as the quote. */
 export function snippet(text: string, sentence: Clause, tStart: number, tEnd: number, maxWords = 12): Clause {
@@ -321,6 +322,17 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
   }
   items.splice(nDeliverables, 0, ...featureItems);
 
+  // 4. Contradictions. A decision with two different values is not confirmed by either.
+  const conflicts = notRequest ? [] : findConflicts(text, sentences, items, vague);
+  for (const c of conflicts.filter((x) => x.kind === "value" && x.slot)) {
+    const item = items.find((i) => i.slot === c.slot && !i.excluded);
+    if (!item) continue;
+    item.status = "unclear";
+    item.reason = `The request gives two different values: “${c.a.quote}” and “${c.b.quote}”.`;
+    item.evidence = { quote: c.a.quote, source: "request", verified: true, start: c.a.start, end: c.a.end };
+    item.gloss = roughGloss(c.a.quote);
+  }
+
   if (suspicious.length) {
     const q = suspicious[0].quote;
     warnings.push(
@@ -347,6 +359,7 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
     suspicious: suspicious.length ? suspicious : undefined,
     language,
     items: notRequest ? [] : items,
+    conflicts,
     vague,
     questions: [],
     mode: "offline",
@@ -379,6 +392,24 @@ export function buildQuestions(a: Analysis): Question[] {
   const slots = analysisSlots(a);
   const qs: Question[] = [];
   const seen = new Set<string>();
+  // Contradictions come first: nothing can be priced while two statements disagree.
+  for (const c of a.conflicts ?? []) {
+    if (c.resolved) continue;
+    if (c.kind === "value" && c.slot && a.items.some((i) => i.slot === c.slot && i.status === "confirmed")) continue;
+    const key = c.kind === "value" && c.slot ? c.slot : c.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    qs.push({
+      id: uid("q"),
+      slot: c.kind === "value" ? c.slot : undefined,
+      itemId: c.kind === "value" ? undefined : c.id,
+      text: c.question,
+      options: c.options,
+      score: 100,
+      priority: "high",
+      why: "Two statements in the request disagree",
+    });
+  }
   for (const item of a.items) {
     if (item.status === "confirmed" || unverifiedAi(item)) continue;
     const feature = item.slot?.startsWith("f:") ? FEATURES.find((f) => `f:${f.id}` === item.slot) : undefined;

@@ -106,6 +106,31 @@ export interface Assumption {
   correction?: string;
 }
 
+export interface ConflictQuote {
+  quote: string;
+  start: number;
+  end: number;
+  verified: boolean;
+}
+
+/** Two statements in one request that cannot both hold. Both quotes are verified in code. */
+export interface Conflict {
+  id: string;
+  /** value: two different numbers/dates; exclusion: "not needed" vs something that needs it; scope: e.g. "simple" + many features. */
+  kind: "value" | "exclusion" | "scope";
+  slot?: string;
+  title: string;
+  a: ConflictQuote;
+  b: ConflictQuote;
+  question: string;
+  options?: string[];
+  why: string;
+  /** Settled by the client's reply, or dismissed by the freelancer ("not a conflict"). */
+  resolved?: boolean;
+  /** The client's exact words that settled it. */
+  answer?: string;
+}
+
 export interface LanguageMix {
   en: number;
   hi: number;
@@ -132,6 +157,8 @@ export interface Analysis {
   mode: "ai" | "offline";
   model?: string;
   warnings: string[];
+  /** Contradictions inside the request, each backed by two verified quotes. */
+  conflicts?: Conflict[];
   /** AI claims that failed the quote check (shown in the "firewall log"). */
   firewall?: { title: string; quote: string; reason: string }[];
   stats: {

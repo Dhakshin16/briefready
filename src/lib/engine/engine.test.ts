@@ -9,6 +9,7 @@ import { makeAssumption } from "./assumptions";
 import { briefMarkdown, clientMessage, TBC } from "./brief";
 import { detectLanguage, roughGloss } from "./language";
 import { AiResult } from "./ai-schema";
+import { SAMPLES } from "../samples";
 
 const byTitle = (a: ReturnType<typeof analyzeRules>, slot: string) => a.items.find((i) => i.slot === slot)!;
 
@@ -329,5 +330,47 @@ describe("bugs found in end-to-end testing (20 Dec)", () => {
     expect(r.assumptions[0].status).toBe("rejected");
     const same = reconcile(a, asm, "2 rounds of changes is fine.", msg.questionOrder, msg.assumptionOrder);
     expect(same.assumptions[0].status).toBe("approved");
+  });
+});
+
+describe("contradiction detector", () => {
+  const sample = SAMPLES.find((x) => x.id === "conflicts")!.text;
+
+  it("pairs two verified quotes for every contradiction and asks about them first", () => {
+    const a = analyzeRules(sample);
+    const kinds = (a.conflicts ?? []).map((c) => `${c.kind}:${c.slot}`);
+    expect(kinds).toEqual(["value:pages", "exclusion:f:login", "exclusion:f:admin"]);
+    for (const c of a.conflicts!) {
+      expect(findQuote(sample, c.a.quote).found).toBe(true);
+      expect(findQuote(sample, c.b.quote).found).toBe(true);
+    }
+    expect(a.questions[0].text).toContain("“5 pages” and also “8 pages”");
+    // Neither page count is confirmed while they disagree.
+    expect(a.items.find((i) => i.slot === "pages")!.status).toBe("unclear");
+    expect(briefMarkdown(a, [], { original: sample })).toContain("## Contradictions in the request");
+  });
+
+  it("the client's reply settles contradictions, and an excluded feature they now want moves into scope", () => {
+    const a = analyzeRules(sample);
+    const msg = clientMessage(a, [], "en");
+    const r = reconcile(a, [], "1. 8 pages\n2. Add login\n3. I'll send the changes", msg.questionOrder, msg.assumptionOrder);
+    expect(r.analysis.conflicts!.every((c) => c.resolved)).toBe(true);
+    expect(r.analysis.items.find((i) => i.slot === "pages")!.evidence?.quote).toBe("8 pages");
+    const login = r.analysis.items.find((i) => i.slot === "f:login")!;
+    expect(login.excluded).toBe(false);
+    expect(login.title).toBe("User login / accounts");
+    // The admin panel stays out: the client chose to send changes instead.
+    expect(r.analysis.items.find((i) => i.slot === "f:admin")!.excluded).toBe(true);
+    expect(r.analysis.questions.some((q) => /contradict|also “8 pages”/.test(q.text))).toBe(false);
+  });
+
+  it("does not flag ranges, lists, per-unit prices or a plain exclusion", () => {
+    for (const t of [
+      "Budget 10-15k. 3 to 5 pages.",
+      "Need a 5 page website: home, about, menu, gallery, contact. Budget 15000. Deliver by 20 Jan.",
+      "Each Instagram post ₹500, total budget ₹10,000 for the month.",
+      "No login needed. Just a brochure website with a contact form.",
+    ])
+      expect(analyzeRules(t).conflicts ?? []).toHaveLength(0);
   });
 });

@@ -43,6 +43,12 @@ export const SAMPLES: Sample[] = [
     text: "Mujhe har mahine 8 reels chahiye Instagram ke liye, 30 seconds each, trendy edits aur captions ke saath. Footage main bhej dunga. Kab se start kar sakte ho?",
   },
   {
+    id: "conflicts",
+    label: "Contradictions",
+    tag: "Hinglish",
+    text: "Hi, main Arjun. Mere gym ke liye simple sa website chahiye, 5 pages. Login nahi chahiye. Members apni booking history dekh sakein aur online payment bhi kar sakein. Admin panel nahi chahiye, main khud class timings update karunga. Actually 8 pages bana do. Budget 15k hai.",
+  },
+  {
     id: "injection",
     label: "Prompt-injection test",
     tag: "Security",

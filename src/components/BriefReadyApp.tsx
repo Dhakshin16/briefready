@@ -16,6 +16,7 @@ import { buildDemo } from "@/lib/demo";
 import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draft } from "@/lib/storage";
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
+import { ConflictsPanel } from "./ConflictsPanel";
 import { ItemCard } from "./ItemCard";
 import { Markdown, toPlainText } from "./Markdown";
 
@@ -155,6 +156,14 @@ export default function BriefReadyApp() {
       return { ...p, result: { ...p.result, analysis: a } };
     });
   }
+
+  // "Not a contradiction" / "Undo": the freelancer has the last word on every flag.
+  const toggleConflict = (id: string, resolved: boolean) =>
+    setS((p) => {
+      if (!p.result) return p;
+      const conflicts = (p.result.analysis.conflicts ?? []).map((c) => (c.id === id ? { ...c, resolved } : c));
+      return { ...p, result: { ...p.result, analysis: finalize({ ...p.result.analysis, conflicts }) } };
+    });
 
   const updateItem = (id: string, patch: Partial<ReviewItem>) => setItems((items) => items.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   const deleteItem = (id: string) => {
@@ -434,6 +443,11 @@ export default function BriefReadyApp() {
                 <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-800 ring-1 ring-inset ring-rose-200">
                   〰 {analysis.stats.vague} vague term{analysis.stats.vague === 1 ? "" : "s"}
                 </span>
+                {!!analysis.conflicts?.some((c) => !c.resolved) && (
+                  <span className="rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-900 ring-1 ring-inset ring-orange-200">
+                    ⚡ {analysis.conflicts.filter((c) => !c.resolved).length} contradiction{analysis.conflicts.filter((c) => !c.resolved).length === 1 ? "" : "s"}
+                  </span>
+                )}
                 <span className="ml-auto flex flex-wrap gap-2 text-xs text-slate-500">
                   <span className="rounded-md bg-slate-100 px-2 py-0.5">{analysis.projectTypeLabel}</span>
                   <span className="rounded-md bg-slate-100 px-2 py-0.5">{analysis.language.label}</span>
@@ -463,6 +477,7 @@ export default function BriefReadyApp() {
 
             {!analysis.notRequest && (
             <>
+            <ConflictsPanel conflicts={analysis.conflicts ?? []} onToggle={toggleConflict} />
             <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               {/* Original text with evidence */}
               <div className="lg:sticky lg:top-20 lg:self-start">

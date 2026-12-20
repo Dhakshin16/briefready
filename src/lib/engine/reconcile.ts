@@ -199,9 +199,37 @@ export function reconcile(
     }
   }
 
+  const conflicts = (analysis.conflicts ?? []).map((c) => ({ ...c }));
+
   // 3. Numbered answers to questions.
   for (const line of lines.filter((l) => l.qNum !== undefined)) {
     const key = questionOrder[line.qNum! - 1];
+    // An answer to a contradiction question ("1. Start smaller").
+    const conflict = conflicts.find((c) => c.id === key);
+    if (conflict) {
+      const body = line.body.trim();
+      if (body && verifiedQuote(reply, body).verified) {
+        conflict.resolved = true;
+        conflict.answer = body;
+        changes.push({ kind: "answered", title: conflict.title, quote: body, detail: "The client settled the contradiction." });
+        // "Add login": the client now wants what they had excluded, so it moves into the requirements.
+        const include = conflict.options?.[0] && body.toLowerCase().includes(conflict.options[0].toLowerCase());
+        const wantsIt = include || (/\b(?:add|include|yes|haan|han|chahiye|venum|sari|seri|ok)\b/i.test(body) && !/\b(?:leave|drop|no|nahi|nahin|venda|vendam|don'?t|not|without)\b/i.test(body));
+        if (conflict.kind === "exclusion" && wantsIt) {
+          const ex = items.find((i) => i.excluded && i.slot === conflict.slot);
+          if (ex) {
+            ex.excluded = false;
+            ex.title = ex.title.replace(/: not needed$/, "");
+            ex.detail = `Included after all: the client answered “${body}”.`;
+            ex.reason = "The client chose to include it once the contradiction was pointed out.";
+            ex.evidence = verifiedQuote(reply, body);
+            ex.origin = "reply";
+            ex.gloss = undefined;
+          }
+        }
+      }
+      continue;
+    }
     const item = items.find((i) => keyOf(i) === key);
     if (!item || item.status === "confirmed") {
       if (!item) unmatched.push(line.clause.text);
@@ -272,6 +300,16 @@ export function reconcile(
     });
   }
 
-  const next: Analysis = finalize({ ...analysis, items });
+  // A two-values contradiction is settled once the client's reply confirms that decision.
+  for (const c of conflicts) {
+    if (c.resolved || c.kind !== "value" || !c.slot) continue;
+    const item = items.find((i) => i.slot === c.slot);
+    if (item?.status === "confirmed" && item.evidence?.source === "reply") {
+      c.resolved = true;
+      c.answer = item.evidence.quote;
+    }
+  }
+
+  const next: Analysis = finalize({ ...analysis, items, conflicts });
   return { analysis: next, assumptions: asm, changes, unmatchedLines: unmatched };
 }

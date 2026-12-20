@@ -67,6 +67,14 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
   out.push("## Original request");
   out.push(opts.original.split("\n").map((l) => `> ${l}`).join("\n"));
   out.push("");
+  const open = (a.conflicts ?? []).filter((c) => !c.resolved);
+  const settled = (a.conflicts ?? []).filter((c) => c.resolved && c.answer);
+  if (open.length || settled.length) {
+    out.push("## Contradictions in the request");
+    for (const c of open) out.push(`- ⚠ **${c.title}:** “${c.a.quote}” ↔ “${c.b.quote}” — to be resolved with the client.`);
+    for (const c of settled) out.push(`- ✓ **${c.title}:** “${c.a.quote}” ↔ “${c.b.quote}” — settled by the client: “${c.answer}”`);
+    out.push("");
+  }
   out.push("## Summary");
   const deliverables = a.items.filter((i) => i.category === "deliverable" && i.status === "confirmed" && !i.slot);
   out.push(`- **Project:** ${deliverables.length ? deliverables.map((d) => d.title).join(" + ") : TBC}`);

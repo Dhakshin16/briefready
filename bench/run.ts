@@ -8,6 +8,7 @@ import { findQuote } from "../src/lib/engine/verify";
 import { CASES, PLANTED, type BenchCase } from "./cases";
 import { HELDOUT } from "./heldout";
 import { STRESS } from "./stress";
+import { CONFLICT_CASES } from "./conflicts";
 
 export interface BenchReport {
   cases: number;
@@ -165,8 +166,68 @@ export function runStress(): BenchReport {
   return runBench(STRESS, false);
 }
 
-export function reportMarkdown(r: BenchReport, h?: BenchReport, st?: BenchReport): string {
+export interface ConflictReport {
+  sets: Record<"dev" | "unseen", { cases: number; tp: number; fp: number; fn: number; cleanNegatives: number; negatives: number }>;
+  quotesVerified: number;
+  quotesTotal: number;
+  failures: string[];
+}
+
+/** Label a detected conflict the way the cases are labelled. */
+function conflictLabel(c: { kind: string; slot?: string }): string {
+  if (c.kind === "scope") return "scope";
+  const slot = (c.slot ?? "").replace(/^f:/, "");
+  return `${c.kind}:${slot === "accounts" ? "login" : slot}`;
+}
+
+export function runConflicts(): ConflictReport {
+  const empty = () => ({ cases: 0, tp: 0, fp: 0, fn: 0, cleanNegatives: 0, negatives: 0 });
+  const rep: ConflictReport = { sets: { dev: empty(), unseen: empty() }, quotesVerified: 0, quotesTotal: 0, failures: [] };
+  for (const c of CONFLICT_CASES) {
+    const a = analyzeRules(c.text);
+    const got = [...new Set((a.conflicts ?? []).map(conflictLabel))];
+    const st = rep.sets[c.set];
+    st.cases++;
+    for (const q of (a.conflicts ?? []).flatMap((x) => [x.a, x.b])) {
+      rep.quotesTotal++;
+      if (q.verified && findQuote(c.text, q.quote).found) rep.quotesVerified++;
+    }
+    const tp = got.filter((g) => c.expect.includes(g)).length;
+    st.tp += tp;
+    st.fp += got.length - tp;
+    st.fn += c.expect.filter((e) => !got.includes(e)).length;
+    if (!c.expect.length) {
+      st.negatives++;
+      if (!got.length) st.cleanNegatives++;
+    }
+    const missed = c.expect.filter((e) => !got.includes(e));
+    const extra = got.filter((g) => !c.expect.includes(g));
+    if (missed.length || extra.length)
+      rep.failures.push(`\`${c.id}\` (${c.set}): ${missed.length ? `missed ${missed.join(", ")}` : ""}${missed.length && extra.length ? "; " : ""}${extra.length ? `false alarm ${extra.join(", ")}` : ""}`);
+  }
+  return rep;
+}
+
+export function reportMarkdown(r: BenchReport, h?: BenchReport, st?: BenchReport, cf?: ConflictReport): string {
   const p = (x: number) => `${(x * 100).toFixed(1)}%`;
+  const ratio = (a: number, b: number) => (b ? p(a / b) : "—");
+  const conflictRow = (name: string, x: ConflictReport["sets"]["dev"]) =>
+    `| ${name} | ${x.cases} | ${ratio(x.tp, x.tp + x.fp)} | ${ratio(x.tp, x.tp + x.fn)} | ${x.cleanNegatives} of ${x.negatives} |`;
+  const conflicts = cf
+    ? `
+## Contradiction detector (20 Dec)
+
+Requests that contradict themselves: two values for one decision ("5 pages" … "8 pages"), an exclusion that another sentence depends on ("login nahi chahiye" … "booking history"), or a scope tension ("simple" + several larger features, a 1–3 day deadline, "budget kam"). Dev cases were used while building it; unseen cases were written before their first run and are not tuned on. Both sets include requests that must NOT be flagged.
+
+| Set | Cases | Precision | Recall | Clean requests left unflagged |
+|---|---|---|---|---|
+${conflictRow("Dev", cf.sets.dev)}
+${conflictRow("Unseen", cf.sets.unseen)}
+
+Quotes shown for contradictions that were found word-for-word in the request: **${cf.quotesVerified} of ${cf.quotesTotal}**.
+
+${cf.failures.length ? `Misses and false alarms (${cf.failures.length}):\n\n${cf.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}`
+    : "";
   const stress = st
     ? `
 ## Stress set (gap audit, 20 Dec)
@@ -224,5 +285,5 @@ ${r.cases} hand-labelled requests, ${p(r.codeMixedShare)} code-mixed (Hinglish/T
 | Project-type accuracy | — | ${p(r.typeAccuracy)} |
 | Median time per request (rules) | < 10 s end-to-end | ${r.medianMs.toFixed(2)} ms |
 
-${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}${stress}`;
+${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}${stress}${conflicts}`;
 }
