@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import { findQuote } from "./verify";
+import { detectPii, redact, restore, toOriginalOffset } from "./redact";
+import { findVague } from "./lexicon";
+import { analyzeRules } from "./analyze";
+import { mergeAi } from "./merge";
+import { reconcile } from "./reconcile";
+import { makeAssumption } from "./assumptions";
+import { briefMarkdown, clientMessage, TBC } from "./brief";
+import { detectLanguage } from "./language";
+import { AiResult } from "./ai-schema";
+
+const byTitle = (a: ReturnType<typeof analyzeRules>, slot: string) => a.items.find((i) => i.slot === slot)!;
+
+describe("quote verifier", () => {
+  const src = "Bhai, bakery ke liye ek “modern” website chahiye — simple sa.";
+  it("accepts exact quotes ignoring case, spacing and quote style", () => {
+    expect(findQuote(src, 'ek "MODERN"   website').found).toBe(true);
+    expect(findQuote(src, "website chahiye - simple sa").found).toBe(true);
+  });
+  it("rejects translations and paraphrases", () => {
+    expect(findQuote(src, "a modern website is needed").found).toBe(false);
+    expect(findQuote(src, "bakery ke liye ek modern website chahiye jaldi").found).toBe(false);
+  });
+  it("supports ellipsis for skipped words", () => {
+    expect(findQuote(src, "bakery … website chahiye").found).toBe(true);
+  });
+  it("returns offsets into the original string", () => {
+    const m = findQuote(src, "simple sa");
+    expect(src.slice(m.start, m.end)).toBe("simple sa");
+  });
+});
+
+describe("privacy redaction", () => {
+  const text = "Hi, main Priya hoon. Call 98765 43210 or +91-9876543210, mail priya.k@gmail.com, UPI priya@oksbi. Priya ki bakery.";
+  const hits = detectPii(text);
+  const r = redact(text, hits);
+  it("removes phones, emails, UPI IDs and self-introduced names", () => {
+    expect(r.redacted).not.toMatch(/9876|gmail|oksbi|Priya/);
+    expect(r.redacted).toContain("[PHONE_1]");
+    expect(r.redacted).toContain("[EMAIL_1]");
+    expect(r.redacted).toContain("[UPI_1]");
+    expect(r.redacted).toContain("[NAME_1]");
+  });
+  it("maps redacted offsets back to the original", () => {
+    const i = r.redacted.indexOf("ki bakery");
+    expect(text.slice(toOriginalOffset(r, i, "start"), toOriginalOffset(r, i + 9, "end"))).toBe("ki bakery");
+    expect(restore("[NAME_1] wants a site", r)).toBe("Priya wants a site");
+  });
+  it("does not treat ordinary words as names", () => {
+    expect(detectPii("I am looking for a website. This is urgent.").length).toBe(0);
+  });
+  it("redacts user-marked terms", () => {
+    expect(redact("Sweet Crumbs bakery", detectPii("Sweet Crumbs bakery", ["Sweet Crumbs"])).redacted).toBe("[PRIVATE_1] bakery");
+  });
+});
+
+describe("vague-term lexicon", () => {
+  it("finds English, Hinglish and Tanglish vague terms, longest first", () => {
+    const terms = findVague("Modern look, jaldi ho jaye, seekiram venum, simple sa design").map((v) => v.term.toLowerCase());
+    expect(terms).toEqual(["modern", "jaldi ho jaye", "seekiram", "simple sa"]);
+  });
+  it("does not match inside other words", () => {
+    expect(findVague("fastener someone").length).toBe(0);
+  });
+});
+
+describe("language detection", () => {
+  it("labels code-mixed text", () => {
+    expect(detectLanguage("bakery ke liye ek modern website chahiye").label).toMatch(/Hinglish/);
+    expect(detectLanguage("enga kadaiku oru website venum romba seekiram").label).toMatch(/Tanglish/);
+    expect(detectLanguage("Build a modern website quickly").codeMixed).toBe(false);
+  });
+});
+
+describe("rule engine", () => {
+  it("handles the problem statement example", () => {
+    const a = analyzeRules("Build a modern website quickly");
+    expect(a.projectType).toBe("website");
+    expect(byTitle(a, "design").status).toBe("unclear");
+    expect(byTitle(a, "deadline").status).toBe("unclear");
+    expect(byTitle(a, "pages").status).toBe("missing");
+    expect(byTitle(a, "budget").status).toBe("missing");
+    expect(a.items.every((i) => i.status !== "confirmed" || i.evidence?.verified)).toBe(true);
+    expect(a.questions.length).toBeGreaterThanOrEqual(5);
+  });
+  it("confirms concrete details in Tanglish and keeps numbers whole", () => {
+    const a = analyzeRules("Enga kadaiku oru website venum, 5 pages, by 20 Jan. Photos naan tharen. Budget ₹15,000.");
+    expect(byTitle(a, "pages").status).toBe("confirmed");
+    expect(byTitle(a, "deadline").evidence?.quote).toBe("by 20 Jan");
+    expect(byTitle(a, "budget").evidence?.quote).toBe("Budget ₹15,000");
+    expect(byTitle(a, "content").status).toBe("confirmed");
+  });
+  it("treats a page range as unclear, not confirmed", () => {
+    const a = analyzeRules("Need a website with 5-7 pages");
+    expect(byTitle(a, "pages").status).not.toBe("confirmed");
+  });
+  it("flags an ordering feature without a method as unclear", () => {
+    const a = analyzeRules("Bakery website chahiye. Online order bhi le sake.");
+    expect(a.items.find((i) => i.slot === "f:online_order")?.status).toBe("unclear");
+  });
+});
+
+describe("AI merge — the assumption firewall", () => {
+  const original = "Hi, main Priya. Bakery ke liye ek modern website chahiye, jaldi.";
+  const red = redact(original, detectPii(original));
+  it("downgrades a confirmed AI claim whose quote is invented or translated", () => {
+    const ai = AiResult.parse({
+      projectType: "website",
+      items: [
+        { slot: "pages", category: "deliverable", title: "Pages", detail: "5 pages", status: "confirmed", quote: "5 pages needed", gloss: "", reason: "" },
+        { slot: "design", category: "design", title: "Style", detail: "Modern", status: "confirmed", quote: "a modern website is needed", gloss: "", reason: "" },
+      ],
+      vagueTerms: [],
+    });
+    const a = mergeAi(red, ai);
+    const pages = a.items.find((i) => i.slot === "pages")!;
+    expect(pages.status).toBe("unclear");
+    expect(pages.downgraded).toBe(true);
+    expect(a.stats.downgraded).toBe(2);
+    expect(a.items.filter((i) => i.status === "confirmed").every((i) => i.evidence?.verified)).toBe(true);
+  });
+  it("verifies quotes on redacted text and shows them with the real values", () => {
+    const ai = AiResult.parse({
+      projectType: "website",
+      items: [{ slot: "other", category: "other", title: "Client", detail: "Client intro", status: "confirmed", quote: "main [NAME_1]", gloss: "I am [NAME_1]", reason: "" }],
+      vagueTerms: [{ term: "jaldi", why: "no date" }],
+    });
+    const a = mergeAi(red, ai);
+    const it = a.items.find((i) => i.title === "Client")!;
+    expect(it.evidence?.verified).toBe(true);
+    expect(it.evidence?.quote).toBe("main Priya");
+    expect(it.gloss).toBe("I am Priya");
+  });
+});
+
+describe("assumption register + reconciliation", () => {
+  it("only confirms an assumption after a verified approval in the reply", () => {
+    const a = analyzeRules("Build a modern website quickly");
+    const rev = byTitle(a, "revisions");
+    const host = byTitle(a, "hosting");
+    const asm = [makeAssumption(rev), makeAssumption(host)];
+    const msg = clientMessage(a, asm, "en");
+    expect(msg.text).toContain("A1.");
+    const pagesIdx = msg.questionOrder.indexOf("pages") + 1;
+    const reply = `${pagesIdx}. 5 pages\nA1 ok\nA2 no, I already have hosting\nDeadline is 15 Feb.`;
+    const r = reconcile(a, asm, reply, msg.questionOrder, msg.assumptionOrder);
+    expect(r.assumptions[0].status).toBe("approved");
+    expect(r.assumptions[1].status).toBe("rejected");
+    const after = (s: string) => r.analysis.items.find((i) => i.slot === s)!;
+    expect(after("revisions").status).toBe("confirmed");
+    expect(after("revisions").evidence?.source).toBe("reply");
+    expect(after("hosting").status).not.toBe("confirmed");
+    expect(after("pages").status).toBe("confirmed");
+    expect(after("deadline").status).toBe("confirmed");
+  });
+  it("supports Hinglish blanket approval", () => {
+    const a = analyzeRules("Build a modern website quickly");
+    const asm = [makeAssumption(byTitle(a, "revisions"))];
+    const msg = clientMessage(a, asm, "hi");
+    const r = reconcile(a, asm, "Baaki sab theek hai", msg.questionOrder, msg.assumptionOrder);
+    expect(r.assumptions[0].status).toBe("approved");
+  });
+});
+
+describe("brief", () => {
+  it("fills only from confirmed items and writes To be confirmed elsewhere", () => {
+    const a = analyzeRules("Build a modern website quickly");
+    const md = briefMarkdown(a, [], { original: "Build a modern website quickly" });
+    expect(md).toContain(`**Deadline:** ${TBC}`);
+    expect(md).toContain(`**Budget:** ${TBC}`);
+    expect(md).toContain("> Build a modern website quickly");
+  });
+});

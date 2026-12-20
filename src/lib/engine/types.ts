@@ -1,0 +1,134 @@
+// Core data types shared by the rule engine, the AI route and the UI.
+
+export type Status = "confirmed" | "unclear" | "missing";
+
+export type Category =
+  | "deliverable"
+  | "feature"
+  | "content"
+  | "design"
+  | "timeline"
+  | "budget"
+  | "technical"
+  | "responsibility"
+  | "acceptance"
+  | "other";
+
+export type ProjectTypeId =
+  | "website"
+  | "ecommerce"
+  | "mobile_app"
+  | "branding"
+  | "video"
+  | "dashboard"
+  | "generic";
+
+export type Lang = "en" | "hi" | "ta";
+
+/** Where a piece of evidence was found. */
+export type EvidenceSource = "request" | "reply";
+
+export interface Evidence {
+  /** The exact words claimed as evidence (as written by the client). */
+  quote: string;
+  source: EvidenceSource;
+  /** True only when code found the quote in the source text. */
+  verified: boolean;
+  /** Character range in the ORIGINAL (un-redacted) source text, when verified. */
+  start?: number;
+  end?: number;
+}
+
+export type ItemOrigin = "rules" | "ai" | "checklist" | "user" | "reply";
+
+export interface ReviewItem {
+  id: string;
+  /** Checklist decision slot this item answers, e.g. "pages" or "deadline". */
+  slot?: string;
+  category: Category;
+  title: string;
+  /** What was stated, in plain English. Used in the brief. */
+  detail: string;
+  status: Status;
+  /** Why this status was given. */
+  reason: string;
+  evidence?: Evidence;
+  /** English gloss of a code-mixed quote. */
+  gloss?: string;
+  vagueTerms?: string[];
+  origin: ItemOrigin;
+  /** Set when the verifier downgraded an AI "confirmed" item. */
+  downgraded?: boolean;
+  /** Set when the user edited the item by hand. */
+  edited?: boolean;
+}
+
+export interface VagueHit {
+  term: string;
+  lang: Lang;
+  kind: VagueKind;
+  why: string;
+  start: number;
+  end: number;
+  /** True when other words in the request already settle it (e.g. "ASAP, by 20 Jan"). */
+  resolved?: boolean;
+}
+
+export type VagueKind =
+  | "style"
+  | "time"
+  | "quantity"
+  | "budget"
+  | "quality"
+  | "scope"
+  | "hedge";
+
+export interface Question {
+  id: string;
+  slot?: string;
+  itemId?: string;
+  text: string;
+  options?: string[];
+  priority: "high" | "medium" | "low";
+  score: number;
+  why: string;
+}
+
+export interface Assumption {
+  id: string;
+  text: string;
+  slot?: string;
+  status: "pending" | "approved" | "rejected";
+  /** Exact words from the client's reply that approved or rejected it. */
+  replyQuote?: string;
+  correction?: string;
+}
+
+export interface LanguageMix {
+  en: number;
+  hi: number;
+  ta: number;
+  label: string;
+  codeMixed: boolean;
+}
+
+export interface Analysis {
+  projectType: ProjectTypeId;
+  projectTypeLabel: string;
+  language: LanguageMix;
+  items: ReviewItem[];
+  vague: VagueHit[];
+  questions: Question[];
+  mode: "ai" | "offline";
+  model?: string;
+  warnings: string[];
+  /** AI claims that failed the quote check (shown in the "firewall log"). */
+  firewall?: { title: string; quote: string; reason: string }[];
+  stats: {
+    confirmed: number;
+    unclear: number;
+    missing: number;
+    downgraded: number;
+    vague: number;
+  };
+}

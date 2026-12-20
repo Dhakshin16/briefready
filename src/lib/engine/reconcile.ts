@@ -1,0 +1,202 @@
+// Answer reconciliation: paste the client's reply and BriefReady moves answered
+// questions and approved assumptions to Confirmed — each backed by an exact
+// quote from the reply that code has verified.
+
+import type { Analysis, Assumption, ReviewItem } from "./types";
+import { getProjectType } from "./checklists";
+import { splitClauses, splitSentences, type Clause } from "./text";
+import { findQuote } from "./verify";
+import { finalize } from "./analyze";
+import { roughGloss } from "./language";
+
+export interface ReconcileChange {
+  kind: "answered" | "approved" | "rejected" | "partial";
+  title: string;
+  quote: string;
+  detail: string;
+}
+
+export interface ReconcileResult {
+  analysis: Analysis;
+  assumptions: Assumption[];
+  changes: ReconcileChange[];
+  unmatchedLines: string[];
+}
+
+const APPROVE =
+  /\b(?:yes|yeah|yep|ok|okay|okk|fine|approved?|agree[ds]?|sure|correct|done|go ahead|perfect|good|haan|ha|han|ji|theek(?: hai)?|thik(?: hai)?|chalega|sahi|sari|seri|ok da|aamaa|aama|confirm(?:ed)?)\b|👍|✅/i;
+const REJECT =
+  /\b(?:no|nope|not|don't|dont|nahi|nahin|mat|change|instead|rather|illa|venda|vendaam|vendam|wrong|reject(?:ed)?)\b|❌/i;
+const NOT_REJECT = /\b(?:no (?:problem|issues?|worries|changes)|not a problem|koi (?:baat|problem) nahi|problem illa)\b/i;
+const BLANKET =
+  /\b(?:all (?:ok|okay|fine|good|approved)|(?:rest|baaki|baki|others?)\s+(?:sab\s+)?(?:ok|okay|fine|theek|thik)|sab (?:ok|theek|thik)(?: hai)?|agree (?:with|to) (?:all|everything)|everything (?:is )?(?:ok|fine)|ellam (?:ok|sari|seri)|ellame (?:ok|sari|seri)|all assumptions (?:ok|approved|fine))\b/i;
+
+interface Line {
+  clause: Clause;
+  qNum?: number;
+  aNum?: number;
+  body: string;
+}
+
+function parseLines(reply: string): Line[] {
+  const lines: Line[] = [];
+  const re = /[^\n]+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(reply))) {
+    const raw = m[0];
+    const start = m.index + (raw.length - raw.trimStart().length);
+    const text = raw.trim();
+    if (!text) continue;
+    const clause: Clause = { text, start, end: start + text.length };
+    const a = text.match(/^\(?\s*(?:a|assumption)\s*-?\s*(\d{1,2})\s*[).:\-–]?\s*/i);
+    const q = !a ? text.match(/^\(?\s*(?:q\s*)?(\d{1,2})\s*[).:\-–]\s*/i) : null;
+    if (a) lines.push({ clause, aNum: Number(a[1]), body: text.slice(a[0].length) });
+    else if (q) lines.push({ clause, qNum: Number(q[1]), body: text.slice(q[0].length) });
+    else lines.push({ clause, body: text });
+  }
+  // Lines without numbers may hold several answers: split them into sentences too.
+  return lines;
+}
+
+function verifiedQuote(reply: string, text: string) {
+  const m = findQuote(reply, text);
+  return { quote: text, source: "reply" as const, verified: m.found, start: m.start, end: m.end };
+}
+
+/**
+ * @param questionOrder slot keys (or item ids) in the order the questions were sent (1-based numbering).
+ * @param assumptionOrder assumption ids in the order they were sent (A1, A2, …).
+ */
+export function reconcile(
+  analysis: Analysis,
+  assumptions: Assumption[],
+  reply: string,
+  questionOrder: string[],
+  assumptionOrder: string[],
+): ReconcileResult {
+  const type = getProjectType(analysis.projectType);
+  const items: ReviewItem[] = analysis.items.map((i) => ({ ...i }));
+  const asm: Assumption[] = assumptions.map((a) => ({ ...a }));
+  const changes: ReconcileChange[] = [];
+  const unmatched: string[] = [];
+  const lines = parseLines(reply);
+  const touched = new Set<string>();
+
+  const keyOf = (i: ReviewItem) => i.slot ?? i.id;
+
+  const confirmItem = (item: ReviewItem, quoteText: string, detail: string, kind: ReconcileChange["kind"], reason: string) => {
+    const ev = verifiedQuote(reply, quoteText);
+    if (!ev.verified) return false;
+    item.status = "confirmed";
+    item.detail = detail;
+    item.reason = reason;
+    item.evidence = ev;
+    item.gloss = roughGloss(quoteText);
+    item.origin = "reply";
+    item.downgraded = false;
+    item.vagueTerms = [];
+    touched.add(keyOf(item));
+    changes.push({ kind, title: item.title, quote: quoteText, detail });
+    return true;
+  };
+
+  // 1. Assumptions referenced as A1, A2 …
+  for (const line of lines.filter((l) => l.aNum !== undefined)) {
+    const id = assumptionOrder[line.aNum! - 1];
+    const a = asm.find((x) => x.id === id);
+    if (!a) {
+      unmatched.push(line.clause.text);
+      continue;
+    }
+    const rejected = REJECT.test(line.body) && !NOT_REJECT.test(line.body);
+    const approved = !rejected && APPROVE.test(line.body);
+    if (approved) {
+      a.status = "approved";
+      a.replyQuote = line.clause.text;
+      changes.push({ kind: "approved", title: `A${line.aNum}`, quote: line.clause.text, detail: a.text });
+    } else if (rejected) {
+      a.status = "rejected";
+      a.replyQuote = line.clause.text;
+      a.correction = line.body;
+      changes.push({ kind: "rejected", title: `A${line.aNum}`, quote: line.clause.text, detail: a.text });
+    } else unmatched.push(line.clause.text);
+  }
+
+  // 2. Blanket approval of the remaining assumptions.
+  const blanket = reply.match(BLANKET);
+  if (blanket) {
+    for (const a of asm) {
+      if (a.status === "pending") {
+        a.status = "approved";
+        a.replyQuote = blanket[0];
+        changes.push({ kind: "approved", title: "Assumption", quote: blanket[0], detail: a.text });
+      }
+    }
+  }
+
+  // Approved assumptions confirm their item, with the approval as evidence.
+  for (const a of asm) {
+    if (a.status !== "approved" || !a.replyQuote) continue;
+    const item = items.find((i) => keyOf(i) === a.slot);
+    if (item && item.status !== "confirmed") {
+      const ev = verifiedQuote(reply, a.replyQuote);
+      if (ev.verified) {
+        item.status = "confirmed";
+        item.detail = a.text;
+        item.reason = "The client approved this assumption in their reply.";
+        item.evidence = ev;
+        item.origin = "reply";
+        item.downgraded = false;
+        touched.add(keyOf(item));
+      }
+    }
+  }
+
+  // 3. Numbered answers to questions.
+  for (const line of lines.filter((l) => l.qNum !== undefined)) {
+    const key = questionOrder[line.qNum! - 1];
+    const item = items.find((i) => keyOf(i) === key);
+    if (!item || item.status === "confirmed") {
+      if (!item) unmatched.push(line.clause.text);
+      continue;
+    }
+    const slot = type.slots.find((s) => s.id === item.slot);
+    const body = line.body.trim();
+    if (!body) continue;
+    const concrete = slot ? slot.concrete(body) : body.split(/\s+/).length >= 2;
+    const optionHit = slot?.options?.find((o) => body.toLowerCase().includes(o.toLowerCase().replace(/[:_ ]+$/, "")));
+    if (concrete || optionHit || !slot) {
+      confirmItem(item, body, body, "answered", `Answered by the client (question ${line.qNum}).`);
+    } else {
+      item.status = "unclear";
+      item.detail = body;
+      item.reason = `The client answered question ${line.qNum}, but the answer is still not specific.`;
+      item.evidence = verifiedQuote(reply, body);
+      touched.add(keyOf(item));
+      changes.push({ kind: "partial", title: item.title, quote: body, detail: "Still needs a specific answer." });
+    }
+  }
+
+  // 4. Free-text answers: run every open slot's detector on the reply's clauses.
+  const freeText = lines.filter((l) => l.qNum === undefined && l.aNum === undefined).map((l) => l.clause);
+  const sentences = freeText.flatMap((c) =>
+    splitSentences(c.text).map((s) => ({ text: s.text, start: c.start + s.start, end: c.start + s.end })),
+  );
+  for (const item of items) {
+    if (item.status === "confirmed" || touched.has(keyOf(item))) continue;
+    const slot = type.slots.find((s) => s.id === item.slot);
+    if (!slot) continue;
+    for (const s of sentences) {
+      if (!slot.concrete(s.text)) continue;
+      const part =
+        splitClauses(s.text)
+          .map((c) => ({ text: c.text }))
+          .find((c) => slot.concrete(c.text))?.text ?? s.text;
+      confirmItem(item, part, part, "answered", "Answered in the client's reply.");
+      break;
+    }
+  }
+
+  const next: Analysis = finalize({ ...analysis, items });
+  return { analysis: next, assumptions: asm, changes, unmatchedLines: unmatched };
+}

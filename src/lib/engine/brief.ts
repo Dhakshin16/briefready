@@ -1,0 +1,184 @@
+// Output builders: the draft brief, the deliverables checklist and the
+// ready-to-send client message. The brief uses ONLY confirmed items;
+// everything else is written as "To be confirmed".
+
+import type { Analysis, Assumption, Question, ReviewItem } from "./types";
+import { getProjectType } from "./checklists";
+
+export const TBC = "To be confirmed";
+
+const DELIVERABLE_CATS = new Set(["deliverable", "feature", "content", "technical", "design"]);
+
+export interface ChecklistRow {
+  id: string;
+  title: string;
+  done: boolean;
+  text: string;
+  status: ReviewItem["status"];
+  assumed?: boolean;
+}
+
+export function deliverablesChecklist(a: Analysis, assumptions: Assumption[] = []): ChecklistRow[] {
+  return a.items
+    .filter((i) => DELIVERABLE_CATS.has(i.category))
+    .map((i) => {
+      const asm = assumptions.find((x) => x.slot === (i.slot ?? i.id) && x.status === "pending");
+      return {
+        id: i.id,
+        title: i.title,
+        done: i.status === "confirmed",
+        status: i.status,
+        assumed: !!asm,
+        text: i.status === "confirmed" ? i.detail || i.evidence?.quote || i.title : asm ? `${TBC} (assumed: ${asm.text})` : TBC,
+      };
+    });
+}
+
+function confirmedBy(a: Analysis, slot: string): ReviewItem | undefined {
+  return a.items.find((i) => i.slot === slot && i.status === "confirmed");
+}
+
+function line(i: ReviewItem) {
+  const q = i.evidence?.verified ? ` — “${i.evidence.quote}”${i.evidence.source === "reply" ? " (client reply)" : ""}` : "";
+  const g = i.gloss ? ` [gloss: ${i.gloss}]` : "";
+  return `- **${i.title}:** ${i.detail || i.evidence?.quote || ""}${q}${g}`;
+}
+
+export interface BriefOptions {
+  original: string;
+  title?: string;
+}
+
+export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: BriefOptions): string {
+  const type = getProjectType(a.projectType);
+  const confirmed = a.items.filter((i) => i.status === "confirmed");
+  const unclear = a.items.filter((i) => i.status === "unclear");
+  const missing = a.items.filter((i) => i.status === "missing");
+  const pending = assumptions.filter((x) => x.status === "pending");
+  const approved = assumptions.filter((x) => x.status === "approved");
+  const out: string[] = [];
+  out.push(`# ${opts.title || `${type.label} project brief`} (draft)`);
+  out.push(
+    `_${a.stats.confirmed} confirmed · ${a.stats.unclear} unclear · ${a.stats.missing} missing · language: ${a.language.label} · prepared with BriefReady_`,
+  );
+  out.push("");
+  out.push("## Original request");
+  out.push(opts.original.split("\n").map((l) => `> ${l}`).join("\n"));
+  out.push("");
+  out.push("## Summary");
+  const deliverable = a.items.find((i) => i.category === "deliverable" && i.status === "confirmed");
+  out.push(`- **Project:** ${deliverable ? deliverable.title : TBC}`);
+  out.push(`- **Deadline:** ${confirmedBy(a, "deadline")?.detail ?? TBC}`);
+  out.push(`- **Budget:** ${confirmedBy(a, "budget")?.detail ?? TBC}`);
+  out.push(`- **Content provided by:** ${confirmedBy(a, "content")?.detail ?? confirmedBy(a, "footage")?.detail ?? TBC}`);
+  out.push(`- **Definition of done:** ${confirmedBy(a, "acceptance")?.detail ?? TBC}`);
+  out.push("");
+  out.push("## Confirmed requirements");
+  out.push(confirmed.length ? confirmed.map(line).join("\n") : `- ${TBC}`);
+  out.push("");
+  out.push("## Deliverables checklist");
+  for (const r of deliverablesChecklist(a, assumptions)) out.push(`- [${r.done ? "x" : " "}] **${r.title}:** ${r.text}`);
+  out.push("");
+  if (unclear.length) {
+    out.push("## Unclear — needs the client's answer");
+    for (const i of unclear) {
+      const q = i.evidence ? `“${i.evidence.quote}”` : "";
+      out.push(`- **${i.title}:** ${q} — ${i.reason}${i.downgraded ? " _(AI claim failed quote check)_" : ""}`);
+    }
+    out.push("");
+  }
+  if (missing.length) {
+    out.push("## Missing — not mentioned at all");
+    for (const i of missing) out.push(`- **${i.title}:** ${TBC}`);
+    out.push("");
+  }
+  if (pending.length || approved.length) {
+    out.push("## Assumption register");
+    assumptions.forEach((x, n) => {
+      const label =
+        x.status === "approved"
+          ? `Approved by client — “${x.replyQuote}”`
+          : x.status === "rejected"
+            ? `Rejected by client — “${x.replyQuote}”`
+            : "Assumed: awaiting client approval";
+      out.push(`- A${n + 1}. ${x.text} — _${label}_`);
+    });
+    out.push("");
+  }
+  const qs = a.questions;
+  if (qs.length) {
+    out.push("## Questions for the client (most important first)");
+    qs.forEach((q, n) => out.push(`${n + 1}. ${q.text} _(${q.priority} — ${q.why})_`));
+  }
+  return out.join("\n");
+}
+
+export type MessageLang = "en" | "hi" | "ta";
+
+const COPY: Record<MessageLang, { hi: (what: string) => string; ask: string; assume: string; reply: string; thanks: string }> = {
+  en: {
+    hi: (w) => `Hi! Thanks for reaching out about the ${w}.`,
+    ask: "Before I share the price and timeline, could you confirm a few things?",
+    assume: "To save time, I'll go ahead with these unless you say otherwise:",
+    reply: "You can reply in short, like:",
+    thanks: "Thank you!",
+  },
+  hi: {
+    hi: (w) => `Namaste! ${w} ke baare mein message karne ke liye thank you.`,
+    ask: "Price aur timeline batane se pehle, please yeh kuch cheezein confirm kar dijiye:",
+    assume: "Time bachane ke liye, agar aap kuch alag nahi bolte toh main yeh maan ke chalunga:",
+    reply: "Aap short mein aise reply kar sakte hain:",
+    thanks: "Dhanyavaad!",
+  },
+  ta: {
+    hi: (w) => `Vanakkam! ${w} pathi message pannathuku nandri.`,
+    ask: "Price, timeline solradhuku munnadi, konjam details confirm pannunga:",
+    assume: "Neenga vera edhuvum sollalana, idha vechu start pannuren:",
+    reply: "Ippadi short-ah reply pannalaam:",
+    thanks: "Nandri!",
+  },
+};
+
+export function clientMessage(
+  a: Analysis,
+  assumptions: Assumption[],
+  lang: MessageLang = "en",
+  maxQuestions = 5,
+): { text: string; questionOrder: string[]; assumptionOrder: string[] } {
+  const type = getProjectType(a.projectType);
+  const c = COPY[lang];
+  const pending = assumptions.filter((x) => x.status === "pending");
+  const assumedSlots = new Set(pending.map((x) => x.slot));
+  const qs: Question[] = a.questions.filter((q) => !assumedSlots.has(q.slot ?? q.itemId ?? "")).slice(0, maxQuestions);
+  const out: string[] = [];
+  out.push(c.hi(type.deliverable.toLowerCase()));
+  out.push(c.ask);
+  out.push("");
+  qs.forEach((q, n) => {
+    out.push(`${n + 1}. ${q.text}`);
+    if (q.options?.length) out.push(`   (e.g. ${q.options.join(" / ")})`);
+  });
+  if (pending.length) {
+    out.push("");
+    out.push(c.assume);
+    pending.forEach((x, n) => out.push(`A${n + 1}. ${x.text}`));
+  }
+  out.push("");
+  const sample = [
+    qs[0] ? `1. ${qs[0].options?.[1] ?? "…"}` : "",
+    qs[1] ? `2. ${qs[1].options?.[0] ?? "…"}` : "",
+    pending[0] ? "A1 ok" : "",
+    pending[1] ? "A2 no, …" : "",
+  ].filter(Boolean);
+  if (sample.length) {
+    out.push(c.reply);
+    out.push(sample.join("\n"));
+    out.push("");
+  }
+  out.push(c.thanks);
+  return {
+    text: out.join("\n"),
+    questionOrder: qs.map((q) => q.slot ?? q.itemId ?? ""),
+    assumptionOrder: pending.map((x) => x.id),
+  };
+}
