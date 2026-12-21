@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BriefReady — turn a vague client request into a verified brief",
+  title: "Spec Sense — make sense of every client request",
   description:
     "Paste a vague project request (English, Hinglish or Tanglish). Get Confirmed / Unclear / Missing points with the client's exact words, a draft brief, a deliverables checklist and prioritised client questions.",
 };

@@ -375,7 +375,7 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
     const names: Record<string, string> = { voice: "voice note", image: "image", video: "video", document: "document", sticker: "sticker", other: "attachment" };
     const parts = Object.entries(m).map(([k, n]) => `${n} ${names[k]}${n! > 1 ? "s" : ""}`);
     if (parts.length)
-      warnings.push(`The client also sent ${parts.join(", ")} in this chat. BriefReady cannot read them, so check them for requirements before quoting.`);
+      warnings.push(`The client also sent ${parts.join(", ")} in this chat. Spec Sense cannot read them, so check them for requirements before quoting.`);
     if (opts.chat.transcribed)
       warnings.push(
         `${opts.chat.transcribed} voice note${opts.chat.transcribed > 1 ? "s were" : " was"} transcribed by you. Quotes from ${opts.chat.transcribed > 1 ? "them" : "it"} are your transcription, not words the client typed, and are marked 🎤 on their items.`,
@@ -391,7 +391,7 @@ export function analyzeRules(text: string, opts: AnalyzeOptions = {}): Analysis 
   }
   if (nativeScript) {
     warnings.push(
-      "This request is written in Devanagari or Tamil script. BriefReady currently reads Hindi and Tamil typed in English letters (Hinglish / Tanglish); native-script support is planned. Treat this review as incomplete.",
+      "This request is written in Devanagari or Tamil script. Spec Sense currently reads Hindi and Tamil typed in English letters (Hinglish / Tanglish); native-script support is planned. Treat this review as incomplete.",
     );
   }
   if (notRequest) {

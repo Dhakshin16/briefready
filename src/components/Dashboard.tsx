@@ -39,11 +39,11 @@ export function Sidebar({
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-slate-900 text-slate-300 lg:flex" aria-label="Workflow">
       <div className="flex items-center gap-2.5 px-5 py-5">
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-900/40">
-          B
+          S
         </span>
         <div>
-          <p className="text-[15px] font-semibold leading-tight text-white">BriefReady</p>
-          <p className="text-[11px] text-slate-400">Verified project briefs</p>
+          <p className="text-[15px] font-semibold leading-tight text-white">Spec Sense</p>
+          <p className="text-[11px] text-slate-400">Make sense of every client request</p>
         </div>
       </div>
 

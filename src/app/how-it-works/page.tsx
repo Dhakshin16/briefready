@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "How BriefReady works" };
+export const metadata: Metadata = { title: "How Spec Sense works" };
 
 const steps = [
   ["Paste", "Any client message — English, Hinglish or Tanglish, WhatsApp style."],
@@ -20,11 +20,11 @@ export default function HowItWorks() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <Link href="/" prefetch={process.env.NEXT_PUBLIC_STATIC_EXPORT === "1" ? false : undefined} className="text-sm font-medium text-indigo-700 hover:underline">
-        ← Back to BriefReady
+        ← Back to Spec Sense
       </Link>
-      <h1 className="mt-4 text-3xl font-semibold text-slate-900">How BriefReady works</h1>
+      <h1 className="mt-4 text-3xl font-semibold text-slate-900">How Spec Sense works</h1>
       <p className="mt-3 text-slate-600">
-        The AI proposes; code decides. BriefReady treats a language model as a helpful but unreliable reader: nothing it says reaches the
+        The AI proposes; code decides. Spec Sense treats a language model as a helpful but unreliable reader: nothing it says reaches the
         “Confirmed” column unless the client&apos;s exact words are found in the request.
       </p>
 
@@ -51,7 +51,7 @@ export default function HowItWorks() {
           mapped back, so you still see the real words.
         </li>
         <li>
-          <strong>Assumptions need the client&apos;s approval.</strong> Instead of banning assumptions, BriefReady records them and asks the client to
+          <strong>Assumptions need the client&apos;s approval.</strong> Instead of banning assumptions, Spec Sense records them and asks the client to
           approve each one. Approval also needs a verified quote.
         </li>
         <li>

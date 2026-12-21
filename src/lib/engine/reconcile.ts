@@ -1,4 +1,4 @@
-// Answer reconciliation: paste the client's reply and BriefReady moves answered
+// Answer reconciliation: paste the client's reply and Spec Sense moves answered
 // questions and approved assumptions to Confirmed — each backed by an exact
 // quote from the reply that code has verified.
 

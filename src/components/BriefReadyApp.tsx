@@ -280,10 +280,10 @@ export default function BriefReadyApp() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-3 lg:px-8">
           <div className="flex items-center gap-2 lg:hidden">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white">B</span>
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white">S</span>
             <div>
-              <p className="text-base font-semibold leading-tight text-slate-900">BriefReady</p>
-              <p className="hidden text-xs text-slate-500 sm:block">Vague request in → verified brief out</p>
+              <p className="text-base font-semibold leading-tight text-slate-900">Spec Sense</p>
+              <p className="hidden text-xs text-slate-500 sm:block">Make sense of every client request</p>
             </div>
           </div>
           <div className="hidden min-w-0 lg:block">
@@ -976,7 +976,7 @@ export default function BriefReadyApp() {
         )}
       </main>
       <footer className="mx-auto max-w-[1400px] px-4 pb-8 pt-2 text-xs text-slate-500 lg:px-8">
-        BriefReady — built by Dhakshin N (team IntelliBuild) for CodeUnited India 2026. Drafts are stored only in your browser. A draft brief is a starting point for a conversation with your client, not a contract.
+        Spec Sense — built by Dhakshin N (team IntelliBuild) for CodeUnited India 2026 (problem statement: BriefReady – Project Brief Review). Drafts are stored only in your browser. A draft brief is a starting point for a conversation with your client, not a contract.
       </footer>
     </div>
   );

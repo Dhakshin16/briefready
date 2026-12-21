@@ -1,6 +1,6 @@
 # Freelancer study kit (5 sessions × 20 minutes)
 
-A small, honest test of whether BriefReady helps real freelancers. Run it on a video call or in
+A small, honest test of whether Spec Sense helps real freelancers. Run it on a video call or in
 person. Nothing here has been run yet; record only what actually happens.
 
 ## Who
@@ -22,10 +22,10 @@ Use the same two requests for everyone (paste them, don't use the samples):
 
 1. *By hand:* “List the questions you would ask this client before giving a price.” Start a timer;
    stop when they say done. Write down their list.
-2. *With BriefReady:* paste Request A, press **Review request**, and read the client message.
+2. *With Spec Sense:* paste Request A, press **Review request**, and read the client message.
    “Would you send this? What would you change?”
 
-**Request B (a chat, with BriefReady only)**
+**Request B (a chat, with Spec Sense only)**
 3. Paste the *WhatsApp chat (3 days)* sample. “What does the client want now, and what is still
    open?” Note whether they notice the page change and the voice note warning.
 

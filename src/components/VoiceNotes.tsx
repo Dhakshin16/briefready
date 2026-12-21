@@ -34,7 +34,7 @@ const LANGS = [
 ];
 
 /**
- * BriefReady cannot hear voice notes. The freelancer plays each one and types (or dictates)
+ * Spec Sense cannot hear voice notes. The freelancer plays each one and types (or dictates)
  * what the client said; it is inserted into the chat as a clearly tagged line at the voice
  * note's time, so it is analysed like the client's words and shown as a transcription.
  */
@@ -92,7 +92,7 @@ export function VoiceNotes({ notes, onInsert }: { notes: PendingVoice[]; onInser
 
   return (
     <div className="mt-2 border-t border-emerald-200 pt-2">
-      <p className="text-xs font-medium text-emerald-950">🎤 {notes.length} voice note{notes.length > 1 ? "s" : ""} from the client — BriefReady cannot hear them</p>
+      <p className="text-xs font-medium text-emerald-950">🎤 {notes.length} voice note{notes.length > 1 ? "s" : ""} from the client — Spec Sense cannot hear them</p>
       <ul className="mt-1 space-y-1.5">
         {notes.map((n, i) => (
           <li key={n.insertAt} className="text-xs">

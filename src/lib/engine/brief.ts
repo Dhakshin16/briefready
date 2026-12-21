@@ -61,7 +61,7 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
   const out: string[] = [];
   out.push(`# ${opts.title || `${a.projectTypeLabel} project brief`} (draft)`);
   out.push(
-    `_${a.stats.confirmed} confirmed · ${a.stats.unclear} unclear · ${a.stats.missing} missing · language: ${a.language.label} · prepared with BriefReady_`,
+    `_${a.stats.confirmed} confirmed · ${a.stats.unclear} unclear · ${a.stats.missing} missing · language: ${a.language.label} · prepared with Spec Sense_`,
   );
   out.push("");
   if (a.chat) {

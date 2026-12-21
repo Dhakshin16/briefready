@@ -7,7 +7,7 @@ async function review(page: Page) {
   await expect(page.getByRole("heading", { name: /Review/ }).first()).toBeVisible();
 }
 
-test.describe("BriefReady end to end", () => {
+test.describe("Spec Sense end to end", () => {
 
   test("problem statement: review → assumptions → client message → reply", async ({ page }) => {
     const errors: string[] = [];
