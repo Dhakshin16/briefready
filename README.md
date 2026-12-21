@@ -5,7 +5,7 @@
 **Paste one vague client request — get a verified draft brief.**
 Built by **Dhakshin N** (team **IntelliBuild**, Amrita Vishwa Vidyapeetham, Coimbatore) for CodeUnited India 2026, Round 2.
 
-**Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser) · **Worked example:** https://dhakshin16.github.io/briefready/?demo=hinglish · **Round 2 report (PDF):** [docs/BriefReady_Round2_Report.pdf](docs/BriefReady_Round2_Report.pdf)
+**Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser) · **Worked example:** https://dhakshin16.github.io/briefready/?demo=en · **Round 2 report (PDF):** [docs/BriefReady_Round2_Report.pdf](docs/BriefReady_Round2_Report.pdf)
 
 Spec Sense separates what the client actually said (**Confirmed**) from vague wording (**Unclear**) and decisions nobody mentioned (**Missing**). Every confirmed point carries the client's exact words, checked by code. It then writes an editable brief, a deliverables checklist and a prioritised message to the client, and updates everything when the client replies.
 
@@ -23,14 +23,14 @@ Spec Sense separates what the client actually said (**Confirmed**) from vague wo
 
 ## Try it
 
-1. Click a sample (e.g. *Bakery (WhatsApp) · Hinglish*) and press **Review request**.
+1. Click a sample (e.g. *Bakery website · English*, or one in the *Hinglish & Tanglish* row) and press **Review request**.
 2. Click highlights in the original text to jump to their items; edit, re-classify, add or delete items.
 3. Press **＋ Assume** on an open point (or **Suggest safe defaults**).
 4. Open **Draft brief** / **Deliverables checklist** / **Client message** — edit and copy.
 5. Press **Fill a sample reply** → **Update the brief from this reply** to see answers and approvals move to Confirmed.
 6. Turn on **Firewall test** to plant fake AI claims and watch the quote check reject them.
-7. Click *WhatsApp chat (3 days)* (or open `?demo=chat&stage=review`): the freelancer's messages are greyed out, the page count change is shown as a timeline, and the voice note is flagged; type or dictate what the voice note says and it is added as the client's words, marked 🎤 transcribed. Switch “The client is” to the other person to re-read the chat from their side.
-8. Click the *Contradictions · Hinglish* sample (or open `?demo=conflicts&stage=review`) and reply `1. 8 pages` / `2. Add login` to settle them.
+7. Click *WhatsApp chat (3 days)* (or open `?demo=chat-en&stage=review`; Hinglish version: `?demo=chat`): the freelancer's messages are greyed out, the page count change is shown as a timeline, and the voice note is flagged; type or dictate what the voice note says and it is added as the client's words, marked 🎤 transcribed. Switch “The client is” to the other person to re-read the chat from their side.
+8. Click the *Contradictions · English* sample (or open `?demo=conflicts-en&stage=review`; Hinglish version: `?demo=conflicts`) and reply `1. 8 pages` / `2. Add login` to settle them.
 
 ## Architecture
 
@@ -68,7 +68,7 @@ npm test                     # unit tests + BriefBench
 
 ## Tests
 
-* `npm test`: 61 unit tests and 9 BriefBench checks (Vitest).
+* `npm test`: 66 unit tests and 9 BriefBench checks (Vitest).
 * `npm run test:e2e`: builds the app and drives it in Microsoft Edge with Playwright: the full review → assumptions → client message → reply flow, privacy redaction, the AI firewall, contradictions, a WhatsApp chat with a transcribed voice note, drafts surviving a reload, and the 390 px mobile layout.
 * A study kit for 5 freelancers is in [`docs/USER_STUDY.md`](docs/USER_STUDY.md) (not yet run).
 

@@ -363,7 +363,7 @@ export default function BriefReadyApp() {
               <button
                 className="font-medium text-indigo-700 hover:underline"
                 onClick={() => {
-                  setS({ ...EMPTY, ...buildDemo("hinglish") });
+                  setS({ ...EMPTY, ...buildDemo("en") });
                   setTimeout(() => reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
                 }}
               >
@@ -371,8 +371,13 @@ export default function BriefReadyApp() {
               </button>
             </p>
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {SAMPLES.map((x) => (
+          {[
+            { name: "Examples", list: SAMPLES.filter((x) => x.tag !== "Hinglish" && x.tag !== "Tanglish") },
+            { name: "Hinglish & Tanglish", list: SAMPLES.filter((x) => x.tag === "Hinglish" || x.tag === "Tanglish") },
+          ].map((group) => (
+          <div key={group.name} className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 w-full text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:w-auto">{group.name}</span>
+            {group.list.map((x) => (
               <button
                 key={x.id}
                 onClick={() => update({ text: x.text, allowValues: [], extraPrivate: [], chatClient: undefined })}
@@ -382,6 +387,7 @@ export default function BriefReadyApp() {
               </button>
             ))}
           </div>
+          ))}
           <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_320px]">
             <div>
               <label htmlFor="req" className="sr-only">Client request</label>

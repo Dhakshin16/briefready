@@ -63,7 +63,7 @@ test.describe("Spec Sense end to end", () => {
   });
 
   test("contradictions: shown with two quotes, settled by the reply", async ({ page }) => {
-    await page.goto("/?demo=conflicts&stage=review");
+    await page.goto("/?demo=conflicts-en&stage=review");
     await expect(page.getByText(/3 contradictions in the request/)).toBeVisible();
     await page.getByLabel("Client reply").fill("1. 8 pages\n2. Add login\n3. I'll send the changes");
     await page.getByRole("button", { name: "Update the brief from this reply" }).click();
@@ -77,9 +77,9 @@ test.describe("Spec Sense end to end", () => {
     await expect(page.getByLabel("Which person in the chat is the client")).toHaveValue("Ravi");
 
     await page.getByRole("button", { name: /Add what the voice note from 13 Dec, 7:05 pm says/ }).click();
-    await page.getByLabel(/What does the voice note from 13 Dec, 7:05 pm say/).fill("aur 3 revisions chahiye");
+    await page.getByLabel(/What does the voice note from 13 Dec, 7:05 pm say/).fill("Also include 3 revisions");
     await page.getByRole("button", { name: "Add to the chat" }).click();
-    await expect(page.getByLabel("Client request")).toHaveValue(/🎤 Voice note \(transcribed\): aur 3 revisions chahiye/);
+    await expect(page.getByLabel("Client request")).toHaveValue(/🎤 Voice note \(transcribed\): Also include 3 revisions/);
 
     await review(page);
     await expect(page.getByText(/1 requirement changed during the chat/)).toBeVisible();
@@ -87,7 +87,7 @@ test.describe("Spec Sense end to end", () => {
     await expect(page.getByText(/not Ravi's words/)).toBeVisible();
     // The freelancer's own price is shown greyed out and never becomes the budget.
     await page.getByRole("tab", { name: "Draft brief" }).click();
-    await expect(page.locator("body")).toContainText("Budget 15k hai");
+    await expect(page.locator("body")).toContainText("Budget is 15k");
     await expect(page.locator("body")).not.toContainText(/Budget:\*?\*? .*25k/);
   });
 

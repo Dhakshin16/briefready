@@ -29,7 +29,7 @@ const REJECT =
   /\b(?:no|nope|not|don't|dont|nahi|nahin|mat|change|instead|rather|illa|venda|vendaam|vendam|wrong|reject(?:ed)?)\b|❌/i;
 const NOT_REJECT = /\b(?:no (?:problem|issues?|worries|changes)|not a problem|koi (?:baat|problem) nahi|problem illa)\b/i;
 const BLANKET =
-  /\b(?:all (?:ok|okay|fine|good|approved)|(?:rest|baaki|baki|others?)\s+(?:sab\s+)?(?:ok|okay|fine|theek|thik)|sab (?:ok|theek|thik)(?: hai)?|agree (?:with|to) (?:all|everything)|everything (?:is )?(?:ok|fine)|ellam (?:ok|sari|seri)|ellame (?:ok|sari|seri)|all assumptions (?:ok|approved|fine))\b/i;
+  /\b(?:all (?:ok|okay|fine|good|approved)|(?:(?:the\s+)?rest|baaki|baki|others?)\s+(?:sab\s+)?(?:is\s+|are\s+|all\s+)?(?:ok|okay|fine|good|theek|thik)|sab (?:ok|theek|thik)(?: hai)?|agree (?:with|to) (?:all|everything)|everything(?:\s+else)?\s+(?:is\s+)?(?:ok|okay|fine|good)|ellam (?:ok|sari|seri)|ellame (?:ok|sari|seri)|all assumptions (?:ok|approved|fine))\b/i;
 
 interface Line {
   clause: Clause;

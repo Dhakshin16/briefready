@@ -152,7 +152,7 @@ const DEPENDS: Record<string, { needs: RegExp; label: string; short: string; ask
       options: ["Add an admin panel", "I'll send the changes"],
     }),
     needs:
-      /\b(?:(?:i|we|main|hum|naan|naanga|naane)\s+(?:will\s+|can\s+|should\s+be\s+able\s+to\s+|want\s+to\s+|khud\s+)?(?:update|change|edit|add|manage|upload)\s+(?:the\s+)?(?:prices?|menu|products?|items?|content|photos?|stock|rates?|offers?)|(?:update|change|edit|add)\s+(?:the\s+)?(?:prices?|menu|products?|stock|rates?|content|photos?|offers?)\s+(?:myself|ourselves|khud(?:\s+se)?|naane)|(?:khud|naane|naanga|myself)\s+(?:se\s+)?(?:\S+\s+){0,3}?(?:update|change|add|badal|edit|upload)\w*)\b/i,
+      /\b(?:(?:i|we|main|hum|naan|naanga|naane)\s+(?:will\s+|can\s+|should\s+be\s+able\s+to\s+|want\s+to\s+|khud\s+)?(?:update|change|edit|add|manage|upload)\s+(?:the\s+)?(?:prices?|menu|products?|items?|content|photos?|stock|rates?|offers?|(?:class\s+)?timings?|schedules?|classes|events?|blog\s+posts?|posts?)|(?:update|change|edit|add|manage)\s+(?:\S+\s+){0,3}?(?:myself|ourselves|khud(?:\s+se)?|naane)|(?:khud|naane|naanga|myself)\s+(?:se\s+)?(?:\S+\s+){0,3}?(?:update|change|add|badal|edit|upload)\w*)\b/i,
   },
   backend: {
     label: "a backend / database",

@@ -12,7 +12,7 @@ import { SAMPLES } from "@/lib/samples";
 const SAFE = ["revisions", "acceptance", "hosting", "formats", "refresh", "video_format", "f:online_order"];
 
 export function buildDemo(sampleId: string, opts: { stage?: string | null; firewall?: boolean } = {}) {
-  const sample = SAMPLES.find((x) => x.id === sampleId) ?? SAMPLES[1];
+  const sample = SAMPLES.find((x) => x.id === sampleId) ?? SAMPLES.find((x) => x.id === "en")!;
   const text = sample.text;
   const t0 = performance.now();
   const { input, chat, names } = prepareInput(text);
@@ -46,7 +46,7 @@ export function buildDemo(sampleId: string, opts: { stage?: string | null; firew
   if (assumptions.length) lines.push("A1 ok");
   const revIdx = assumptions.findIndex((a) => a.slot === "revisions");
   if (revIdx > 0) lines.push(`A${revIdx + 1} no, I want 3 rounds`);
-  if (assumptions.length > 1) lines.push("Baaki sab theek hai.");
+  if (assumptions.length > 1) lines.push(sample.tag === "English" ? "Everything else is fine." : "Baaki sab theek hai.");
   const reply = lines.join("\n");
 
   const r = reconcile(first, assumptions, reply, msg.questionOrder, msg.assumptionOrder);

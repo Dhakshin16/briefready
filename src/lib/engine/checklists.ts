@@ -113,7 +113,8 @@ const S = {
     id: "pages",
     label: "Pages / sections",
     category: "deliverable",
-    mention: /\b(?:pages?|pgs?|sections?|home ?page|about(?: us)?|contact(?: us)?|services|gallery|landing page|one[- ]page|single[- ]page|menu page)\b/i,
+    // "About" only as a page ("About us", "about page", "Home, About, Contact"), never "don't worry about the budget".
+    mention: /\b(?:pages?|pgs?|sections?|home ?page|about(?:\s+us|\s+page|(?=\s*[,/&]))|contact(?: us)?|services|gallery|landing page|one[- ]page|single[- ]page|menu page)\b/i,
     concrete: (c: string) =>
       countOf(c, "pages?|pgs?|sections?|screens?") ||
       /\b(?:one|single|1)[- ]?page\b|landing page/i.test(c) ||
