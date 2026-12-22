@@ -5,7 +5,7 @@
 **Paste one vague client request — get a verified draft brief.**
 Built by **Dhakshin N** (team **IntelliBuild**, Amrita Vishwa Vidyapeetham, Coimbatore) for CodeUnited India 2026, Round 2.
 
-**60-second tour:** https://dhakshin16.github.io/briefready/?tour=1 · **Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser) · **Worked example:** https://dhakshin16.github.io/briefready/?demo=en · **Round 2 report (PDF):** [docs/BriefReady_Round2_Report.pdf](docs/BriefReady_Round2_Report.pdf)
+**60-second tour:** https://dhakshin16.github.io/briefready/?tour=1 · **Demo video (77 s):** [docs/SpecSense_Demo.mp4](docs/SpecSense_Demo.mp4) · **Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser) · **Worked example:** https://dhakshin16.github.io/briefready/?demo=en · **Round 2 report (PDF):** [docs/BriefReady_Round2_Report.pdf](docs/BriefReady_Round2_Report.pdf)
 
 Spec Sense separates what the client actually said (**Confirmed**) from vague wording (**Unclear**) and decisions nobody mentioned (**Missing**). Every confirmed point carries the client's exact words, checked by code. It then writes an editable brief, a deliverables checklist and a prioritised message to the client, and updates everything when the client replies.
 
@@ -68,7 +68,8 @@ npm test                     # unit tests + BriefBench
 
 ## Tests
 
-* `npm test`: 66 unit tests and 9 BriefBench checks; 10 Playwright browser tests (Vitest).
+* `npm test`: 66 unit tests and 9 BriefBench checks (Vitest).
+* `npm run test:e2e`: 10 browser tests (Playwright, Microsoft Edge), including the guided tour and Save as PDF.
 * `npm run test:e2e`: builds the app and drives it in Microsoft Edge with Playwright: the full review → assumptions → client message → reply flow, privacy redaction, the AI firewall, contradictions, a WhatsApp chat with a transcribed voice note, drafts surviving a reload, and the 390 px mobile layout.
 * A study kit for 5 freelancers is in [`docs/USER_STUDY.md`](docs/USER_STUDY.md) (not yet run).
 
