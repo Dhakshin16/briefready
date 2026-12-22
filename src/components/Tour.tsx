@@ -50,6 +50,12 @@ export const TOUR: TourStep[] = [
     title: "5 · The client's reply settles it",
     body: "The client answers “1. 5 pages … A4 no, I want 3 rounds … Everything else is fine.” Each answer and approval moves to Confirmed only with the reply's exact words, and the brief updates itself.",
   },
+  {
+    demo: "en",
+    target: "#step-scope",
+    title: "6 · Scope creep, caught with quotes",
+    body: "Weeks later: “Actually make it 8 pages. Can you also add a blog?” Click “Try a sample follow-up”: Spec Sense compares it with what was agreed, marks what is changed or new, and drafts a polite re-quote message.",
+  },
 ];
 
 const RING = ["ring-4", "ring-indigo-400", "ring-offset-4", "rounded-xl", "transition-shadow"];

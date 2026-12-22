@@ -101,12 +101,12 @@ test.describe("Spec Sense end to end", () => {
 });
 
 test.describe("judge tour and PDF", () => {
-  test("the 60-second tour walks through the 5 standout features and ends on an empty request", async ({ page }) => {
+  test("the 60-second tour walks through the 6 standout features and ends on an empty request", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: /Take the 60-second tour/ }).click();
     const tour = page.getByRole("dialog");
-    const titles = [/Contradictions/, /WhatsApp chat/, /Hinglish and Tanglish/, /cannot invent facts/, /reply settles it/];
-    const targets = ["section[aria-labelledby='conflicts-h']", "section[aria-labelledby='changes-h']", "#original-text", "#firewall-log", "#step-reply"];
+    const titles = [/Contradictions/, /WhatsApp chat/, /Hinglish and Tanglish/, /cannot invent facts/, /reply settles it/, /Scope creep/];
+    const targets = ["section[aria-labelledby='conflicts-h']", "section[aria-labelledby='changes-h']", "#original-text", "#firewall-log", "#step-reply", "#step-scope"];
     for (let i = 0; i < titles.length; i++) {
       await expect(tour.getByRole("heading")).toHaveText(titles[i]);
       await expect(page.locator(targets[i])).toBeVisible();
@@ -185,5 +185,26 @@ test.describe("client answer link", () => {
   test("a cut-off link shows a friendly message", async ({ page }) => {
     await page.goto("/answer/#f=abc");
     await expect(page.getByRole("heading", { name: "This link is incomplete" })).toBeVisible();
+  });
+});
+
+test.describe("scope creep and quote verdict", () => {
+  test("a later message is checked against the agreed brief", async ({ page }) => {
+    await page.goto("/?demo=en");
+    const step = page.locator("#step-scope");
+    await step.getByLabel("Follow-up from the client").fill("Hi! Actually make it 8 pages. Can you also add a blog?");
+    await step.getByRole("button", { name: "Check against the brief" }).click();
+    await expect(step.getByText(/2 changes to the agreed scope/)).toBeVisible();
+    await expect(step.getByText("Actually make it 8 pages", { exact: false }).first()).toBeVisible();
+    await expect(step.getByLabel("Suggested reply")).toHaveValue(/is new\. Happy to add it as an extra/);
+    await step.getByLabel("Follow-up from the client").fill("Thanks, 5 pages is fine.");
+    await step.getByRole("button", { name: "Check against the brief" }).click();
+    await expect(step.getByText(/No scope creep/)).toBeVisible();
+  });
+
+  test("the verdict says what blocks a price", async ({ page }) => {
+    await page.goto("/?demo=ps&stage=review");
+    await expect(page.getByRole("status", { name: "Quote verdict" })).toContainText("Not ready to quote");
+    await expect(page.getByRole("status", { name: "Quote verdict" })).toContainText("Budget");
   });
 });

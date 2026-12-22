@@ -16,6 +16,7 @@ import { buildDemo } from "@/lib/demo";
 import { TOUR, Tour } from "./Tour";
 import { AnswerLinkPanel } from "./AnswerLinkPanel";
 import { quoteVerdict } from "@/lib/engine/verdict";
+import { ScopeCheck } from "./ScopeCheck";
 import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draft } from "@/lib/storage";
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
@@ -268,6 +269,7 @@ export default function BriefReadyApp() {
     { id: "step-review", label: "Review", hint: "Confirmed, unclear, missing", state: !analysis ? "locked" : s.changes.length ? "done" : "current" },
     { id: "step-brief", label: "Brief & client message", hint: "Draft, checklist, questions", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
     { id: "step-reply", label: "Client reply", hint: "Settle answers with quotes", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
+    { id: "step-scope", label: "Later messages", hint: "Catch scope creep", state: !analysis ? "locked" : "todo" },
   ];
   const stats: Stat[] = analysis
     ? [
@@ -1009,6 +1011,9 @@ export default function BriefReadyApp() {
                 </div>
               </div>
             </Card>
+            {!analysis.notRequest && (
+              <ScopeCheck analysis={analysis} baseText={s.reply ? `${s.analyzedText}\n\n${s.reply}` : s.analyzedText} assumptions={s.assumptions} />
+            )}
             </>
             )}
           </div>
