@@ -16,6 +16,7 @@ export function ItemCard({
   item,
   selected,
   hasAssumption,
+  question,
   onSelect,
   onChange,
   onDelete,
@@ -24,6 +25,8 @@ export function ItemCard({
   item: ReviewItem;
   selected: boolean;
   hasAssumption: boolean;
+  /** The question Spec Sense will ask the client about this item, if any. */
+  question?: string;
   onSelect: () => void;
   onChange: (patch: Partial<ReviewItem>) => void;
   onDelete: () => void;
@@ -94,10 +97,18 @@ export function ItemCard({
         </div>
       )}
 
-      <p className="mt-2 text-xs leading-relaxed text-slate-600">
-        {item.downgraded && <span className="mr-1 rounded bg-rose-100 px-1 py-0.5 font-semibold text-rose-800">Downgraded</span>}
-        {item.reason}
-      </p>
+      {/* A missing item's generic reason ("…needs this decision…") is replaced by the question to ask. */}
+      {!(item.status === "missing" && question && item.origin === "checklist") && (
+        <p className="mt-2 text-xs leading-relaxed text-slate-600">
+          {item.downgraded && <span className="mr-1 rounded bg-rose-100 px-1 py-0.5 font-semibold text-rose-800">Downgraded</span>}
+          {item.reason}
+        </p>
+      )}
+      {item.status !== "confirmed" && question && (
+        <p className="mt-2 rounded-lg bg-indigo-50/70 px-2.5 py-2 text-xs leading-relaxed text-indigo-950 ring-1 ring-inset ring-indigo-100">
+          <span className="font-semibold">Ask the client:</span> {question}
+        </p>
+      )}
       {!!item.vagueTerms?.length && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {item.vagueTerms.map((t) => (
@@ -109,7 +120,9 @@ export function ItemCard({
       )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2" onClick={(e) => e.stopPropagation()}>
-        <span className="mr-auto text-[11px] text-slate-500">{item.edited ? "Edited by you" : ORIGIN_LABEL[item.origin]}</span>
+        <span className="mr-auto text-[11px] text-slate-500">
+          {item.edited ? "Edited by you" : item.origin === "rules" || item.origin === "checklist" ? "" : ORIGIN_LABEL[item.origin]}
+        </span>
         {editing ? (
           <>
             <Button size="sm" variant="primary" onClick={() => { onChange({ title, detail, edited: true }); setEditing(false); }}>
@@ -123,8 +136,8 @@ export function ItemCard({
           <>
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)} title="Edit this item">✎ Edit</Button>
             {item.status !== "confirmed" && !hasAssumption && (
-              <Button size="sm" variant="ghost" onClick={onAssume} title="Propose an assumption the client must approve">
-                ＋ Assume
+              <Button size="sm" variant="ghost" onClick={onAssume} title="Suggest a default the client only has to approve">
+                ＋ Propose a default
               </Button>
             )}
             <label className="sr-only" htmlFor={`mv-${item.id}`}>Change status</label>

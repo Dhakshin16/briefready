@@ -150,7 +150,7 @@ const TONE: Record<Stat["tone"], { icon: string; bar: string; value: string }> =
 /** Key numbers of the current review, as a row of cards. */
 export function StatCards({ stats }: { stats: Stat[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" role="list" aria-label="Review summary">
+    <div className={`grid grid-cols-2 gap-3 ${stats.length > 4 ? "sm:grid-cols-3 xl:grid-cols-5" : "sm:grid-cols-4"}`} role="list" aria-label="Review summary">
       {stats.map((s) => {
         const t = TONE[s.tone];
         return (

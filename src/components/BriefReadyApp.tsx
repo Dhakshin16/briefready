@@ -264,25 +264,26 @@ export default function BriefReadyApp() {
   const verdict = analysis && !analysis.notRequest ? quoteVerdict(analysis, s.assumptions) : null;
   const openConflicts = analysis?.conflicts?.filter((c) => !c.resolved && c.kind !== "changed").length ?? 0;
   const pendingAssumptions = s.assumptions.filter((a) => a.status === "pending").length;
-  const modeLabel = aiReady === null ? "Checking AI…" : aiReady ? "AI + code verification" : "Offline rule engine";
+  const modeLabel = aiReady === null ? "Checking AI…" : aiReady ? "AI + code check" : "Works offline · no AI key needed";
   const navSteps: NavStep[] = [
-    { id: "step-request", label: "Client request", hint: "Paste a message or WhatsApp chat", state: analysis ? "done" : "current" },
-    { id: "step-review", label: "Review", hint: "Confirmed, unclear, missing", state: !analysis ? "locked" : s.changes.length ? "done" : "current" },
-    { id: "step-brief", label: "Brief & client message", hint: "Draft, checklist, questions", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
-    { id: "step-reply", label: "Client reply", hint: "Settle answers with quotes", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
-    { id: "step-scope", label: "Later messages", hint: "Catch scope creep", state: !analysis ? "locked" : "todo" },
+    { id: "step-request", label: "Paste the request", hint: "A message or a WhatsApp chat", state: analysis ? "done" : "current" },
+    { id: "step-review", label: "See what's missing", hint: "Clear, vague or never said", state: !analysis ? "locked" : s.changes.length ? "done" : "current" },
+    { id: "step-brief", label: "Brief & questions", hint: "Copy and send to the client", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
+    { id: "step-reply", label: "Client's reply", hint: "Update the brief", state: !analysis ? "locked" : s.changes.length ? "done" : "todo" },
+    { id: "step-scope", label: "Later messages", hint: "Spot extra work", state: !analysis ? "locked" : "todo" },
   ];
   const stats: Stat[] = analysis
     ? [
-        { label: "Brief readiness", value: `${readiness?.pct ?? 0}%`, caption: `${analysis.stats.confirmed} of ${decisions} decisions confirmed`, tone: "indigo", icon: "◎", progress: readiness?.pct ?? 0 },
-        { label: "Confirmed", value: analysis.stats.confirmed, caption: "Backed by the client's exact words", tone: "emerald", icon: "✓" },
-        { label: "Unclear", value: analysis.stats.unclear, caption: "Mentioned, open to interpretation", tone: "amber", icon: "?" },
-        { label: "Missing", value: analysis.stats.missing, caption: "Needed, never mentioned", tone: "rose", icon: "!" },
-        { label: "Contradictions", value: openConflicts, caption: openConflicts ? "Asked first, before any price" : "None open", tone: "orange", icon: "⚡" },
+        { label: "Confirmed", value: analysis.stats.confirmed, caption: "Said clearly, in the client's words", tone: "emerald", icon: "✓" },
+        { label: "Unclear", value: analysis.stats.unclear, caption: "Said, but vague", tone: "amber", icon: "?" },
+        { label: "Missing", value: analysis.stats.missing, caption: "Never said, but needed", tone: "rose", icon: "!" },
+        ...(openConflicts
+          ? [{ label: "Contradictions", value: openConflicts, caption: "Ask these first", tone: "orange" as const, icon: "⚡" }]
+          : []),
         {
-          label: "Client questions",
+          label: "Questions to ask",
           value: analysis.questions.length,
-          caption: pendingAssumptions ? `${pendingAssumptions} assumption${pendingAssumptions > 1 ? "s" : ""} awaiting approval` : "Ranked by impact",
+          caption: pendingAssumptions ? `${pendingAssumptions} default${pendingAssumptions > 1 ? "s" : ""} waiting for the client's OK` : "Most important first",
           tone: "slate",
           icon: "✉",
         },
@@ -372,20 +373,28 @@ export default function BriefReadyApp() {
       <main className="mx-auto max-w-[1400px] space-y-6 px-4 py-6 lg:px-8">
         {/* ---------- Step 1: input ---------- */}
         <Card className="scroll-mt-20 p-5" id="step-request">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <StepHeader step={1} as="h1" title={<>Paste the client&apos;s request</>} description="A single message or a whole WhatsApp chat export." />
-            <p className="text-xs text-slate-500">
-              English, Hinglish or Tanglish — WhatsApp style is fine.{" "}
-              <button
-                className="font-medium text-indigo-700 hover:underline"
-                onClick={() => {
-                  setS({ ...EMPTY, ...buildDemo("en") });
-                  setTimeout(() => reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-                }}
-              >
-                See a fully worked example →
-              </button>
-            </p>
+          <StepHeader
+            step={1}
+            as="h1"
+            title={<>Paste your client&apos;s message</>}
+            description="Spec Sense shows what the client said clearly, what is vague and what is missing, and writes the questions to send back, before you quote a price."
+          />
+          <ol className="mt-3 grid gap-2 text-sm sm:grid-cols-3" aria-label="How it works">
+            {[
+              ["1", "Paste the message", "A single message or a whole WhatsApp chat."],
+              ["2", "See what's missing", "Clear, vague or never said, with the client's exact words."],
+              ["3", "Send the questions", "Copy the brief and the questions for your client."],
+            ].map(([n, t, d]) => (
+              <li key={n} className="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-slate-200">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-600 text-xs font-bold text-white">{n}</span>
+                <span>
+                  <span className="block font-semibold text-slate-900">{t}</span>
+                  <span className="block text-xs text-slate-600">{d}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               onClick={() => goTour(0)}
@@ -393,14 +402,19 @@ export default function BriefReadyApp() {
             >
               ▶ Take the 60-second tour
             </button>
+            <button
+              className="text-sm font-medium text-indigo-700 hover:underline"
+              onClick={() => {
+                setS({ ...EMPTY, ...buildDemo("en") });
+                setTimeout(() => reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+              }}
+            >
+              See a fully worked example →
+            </button>
           </div>
-          {[
-            { name: "Examples", list: SAMPLES.filter((x) => x.tag !== "Hinglish" && x.tag !== "Tanglish") },
-            { name: "Hinglish & Tanglish", list: SAMPLES.filter((x) => x.tag === "Hinglish" || x.tag === "Tanglish") },
-          ].map((group) => (
-          <div key={group.name} className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 w-full text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:w-auto">{group.name}</span>
-            {group.list.map((x) => (
+          {(() => {
+            const MAIN = ["ps", "en", "chat-en", "conflicts-en"];
+            const chip = (x: (typeof SAMPLES)[number]) => (
               <button
                 key={x.id}
                 onClick={() => update({ text: x.text, allowValues: [], extraPrivate: [], chatClient: undefined })}
@@ -408,9 +422,23 @@ export default function BriefReadyApp() {
               >
                 {x.label} <span className="text-slate-500">· {x.tag}</span>
               </button>
-            ))}
-          </div>
-          ))}
+            );
+            const rest = SAMPLES.filter((x) => !MAIN.includes(x.id));
+            return (
+              <div className="mt-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-xs font-medium text-slate-600">Or try an example:</span>
+                  {MAIN.map((id) => SAMPLES.find((x) => x.id === id)).filter((x) => x !== undefined).map(chip)}
+                </div>
+                <details className="group mt-1.5">
+                  <summary className="cursor-pointer select-none text-xs font-medium text-indigo-700 hover:underline">
+                    More examples ({rest.length}), including Hinglish and Tanglish
+                  </summary>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">{rest.map(chip)}</div>
+                </details>
+              </div>
+            );
+          })()}
           <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_320px]">
             <div>
               <label htmlFor="req" className="sr-only">Client request</label>
@@ -420,7 +448,7 @@ export default function BriefReadyApp() {
                 onChange={(e) => update({ text: e.target.value })}
                 rows={7}
                 maxLength={20000}
-                placeholder="e.g. Build a modern website quickly"
+                placeholder={"Paste the client's message here, e.g. “Build a modern website quickly”.\nEnglish, Hinglish or Tanglish all work. You can also paste a whole WhatsApp chat export."}
                 className="w-full resize-y rounded-xl border border-slate-300 bg-white p-3.5 text-[15px] leading-relaxed text-slate-900 shadow-inner placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
               <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -428,7 +456,7 @@ export default function BriefReadyApp() {
                   {busy ? "Reviewing…" : "Review request →"}
                 </Button>
                 <label className="flex items-center gap-2 text-sm text-slate-600">
-                  Project type
+                  Project type (optional)
                   <select
                     value={s.projectType}
                     onChange={(e) => update({ projectType: e.target.value as Snapshot["projectType"] })}
@@ -476,10 +504,10 @@ export default function BriefReadyApp() {
             {/* Privacy shield */}
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                <span aria-hidden>🔒</span> Privacy shield
+                <span aria-hidden>🔒</span> Your client&apos;s details stay private
               </p>
               <p className="mt-0.5 text-xs text-slate-600">
-                Phone numbers, emails, UPI IDs and names are replaced in your browser before anything is sent to the AI.
+                Phone numbers, emails, UPI IDs and names are hidden on your device before any AI could see the text.
               </p>
               <div className="mt-2 flex flex-wrap gap-1">
                 {privacy.hits.length === 0 && <span className="text-xs text-slate-500">Nothing private detected.</span>}
@@ -522,7 +550,9 @@ export default function BriefReadyApp() {
                   {redactedPreview || "—"}
                 </pre>
               )}
-              <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+              <details className="mt-3 border-t border-slate-200 pt-2" open={firewallTest || useAi || undefined}>
+                <summary className="cursor-pointer select-none text-xs font-semibold text-slate-700">Advanced options</summary>
+                <div className="mt-2 space-y-2">
                 <Toggle
                   checked={useAi}
                   disabled={!aiReady}
@@ -536,8 +566,9 @@ export default function BriefReadyApp() {
                   label="Firewall test"
                   hint="Plants 3 fake AI claims to show the quote check rejecting them."
                 />
-              </div>
-              <p className="mt-2 text-[11px] text-slate-500">{activeHits.length} item(s) will be hidden.</p>
+                </div>
+              </details>
+              <p className="mt-2 text-[11px] text-slate-500">{activeHits.length ? `${activeHits.length} private detail${activeHits.length > 1 ? "s" : ""} will be hidden.` : ""}</p>
             </div>
           </div>
         </Card>
@@ -567,7 +598,7 @@ export default function BriefReadyApp() {
             {!analysis.notRequest && <StatCards stats={stats} />}
             <Card className="p-4">
               <div className="flex flex-wrap items-end gap-2">
-                <StepHeader step={2} title="Review" />
+                <StepHeader step={2} title="Review: what's clear and what's not" />
                 <span className="ml-2 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-800 ring-1 ring-inset ring-rose-200">
                   〰 {analysis.stats.vague} vague term{analysis.stats.vague === 1 ? "" : "s"}
                 </span>
@@ -575,7 +606,7 @@ export default function BriefReadyApp() {
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">{analysis.projectTypeLabel}</span>
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">{analysis.language.label}</span>
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">
-                    {analysis.mode === "ai" ? `AI (${analysis.model}) + code check` : "Offline rules"} · {s.result.ms} ms
+                    {analysis.mode === "ai" ? `AI (${analysis.model}) + code check` : "Checked offline"} · {s.result.ms} ms
                   </span>
                 </span>
               </div>
@@ -607,10 +638,10 @@ export default function BriefReadyApp() {
                 <Card className="p-4" id="original-text">
                   <h3 className="text-sm font-semibold text-slate-900">{analysis.chat ? "Original chat" : "Original request"}</h3>
                   <p className="mb-2 text-xs text-slate-500">
-                    <span className="rounded bg-emerald-100 px-1 text-emerald-900">green</span> = confirmed evidence,{" "}
+                    <span className="rounded bg-emerald-100 px-1 text-emerald-900">green</span> = clear,{" "}
                     <span className="rounded bg-amber-100 px-1 text-amber-900">amber</span> = unclear,{" "}
-                    <span className="underline decoration-rose-500 decoration-wavy">wavy</span> = vague term,{" "}
-                    <span className="rounded bg-slate-800 px-1 text-white">🔒</span> = hidden from AI
+                    <span className="underline decoration-rose-500 decoration-wavy">wavy</span> = vague word,{" "}
+                    <span className="rounded bg-slate-800 px-1 text-white">🔒</span> = private, hidden
                     {analysis.chat && (
                       <>
                         , <span className="text-slate-500">grey</span> = not {analysis.chat.client}&apos;s words (never evidence)
@@ -656,9 +687,9 @@ export default function BriefReadyApp() {
                 {(["unclear", "missing", "confirmed"] as Status[]).map((st) => {
                   const list = byStatus(st);
                   const heading = {
-                    confirmed: "Confirmed — stated clearly, with the client's exact words",
-                    unclear: "Unclear — mentioned, but open to interpretation",
-                    missing: "Missing — decisions this project needs that were never mentioned",
+                    confirmed: "Confirmed: said clearly (the client's exact words)",
+                    unclear: "Unclear: the client said it, but it can mean different things",
+                    missing: "Missing: never said, but you need it to price the work",
                   }[st];
                   return (
                     <Card key={st} className="p-4">
@@ -674,6 +705,7 @@ export default function BriefReadyApp() {
                               item={it}
                               selected={selected === it.id}
                               hasAssumption={s.assumptions.some((a) => a.slot === (it.slot ?? it.id))}
+                              question={analysis.questions.find((q) => q.itemId === it.id || (!!it.slot && q.slot === it.slot))?.text}
                               onSelect={() => setSelected(it.id)}
                               onChange={(p) => updateItem(it.id, p)}
                               onDelete={() => deleteItem(it.id)}
@@ -710,14 +742,14 @@ export default function BriefReadyApp() {
             {/* Assumption register */}
             <Card className="p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-base font-semibold text-slate-900">Assumption register</h3>
+                <h3 className="text-base font-semibold text-slate-900">Defaults you propose</h3>
                 <p className="text-xs text-slate-500">
-                  Proposals you&apos;re willing to work with. They stay “awaiting approval” until the client&apos;s reply approves them in their own words.
+                  Small decisions you can suggest instead of asking. They count only after the client says OK in their reply.
                 </p>
               </div>
               {s.assumptions.length === 0 ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-slate-500">No assumptions yet. Click “＋ Assume” on any unclear or missing item, or</p>
+                  <p className="text-sm text-slate-500">None yet. Click “＋ Propose a default” on any unclear or missing item, or</p>
                   <Button
                     size="sm"
                     onClick={() =>
@@ -948,7 +980,7 @@ export default function BriefReadyApp() {
               <StepHeader
                 step={4}
                 title={<>Paste the client&apos;s reply</>}
-                description={<>Answers and approvals are moved to Confirmed only when their exact words are found in the reply. Works with numbered replies (“1. 5 pages”, “A2 ok”) or free text (“Deadline is 15 Feb”, “baaki sab theek hai”).</>}
+                description={<>When the client answers, paste their reply here. An answer counts only if the client&apos;s exact words are in the reply. Short replies work, like “1. 5 pages”, “A2 ok” or “Deadline is 15 Feb”.</>}
               />
               <div className="mt-3 grid gap-4 lg:grid-cols-2">
                 <div>

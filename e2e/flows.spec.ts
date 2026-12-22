@@ -18,7 +18,7 @@ test.describe("Spec Sense end to end", () => {
     await review(page);
 
     // Nothing in "Build a modern website quickly" fixes the scope: it must not be confirmed.
-    await expect(page.getByText("Missing — decisions this project needs that were never mentioned")).toBeVisible();
+    await expect(page.getByText("Missing: never said, but you need it to price the work")).toBeVisible();
     await expect(page.getByText("modern", { exact: true }).first()).toBeVisible();
 
     await page.getByRole("button", { name: /Suggest safe defaults/ }).click();
@@ -48,7 +48,9 @@ test.describe("Spec Sense end to end", () => {
 
   test("firewall: planted AI claims are rejected and never confirmed", async ({ page }) => {
     await page.goto("/");
+    await page.getByText(/More examples/).click();
     await page.getByRole("button", { name: /Bakery \(WhatsApp\)/ }).click();
+    await page.getByText("Advanced options").click();
     await page.getByRole("switch", { name: "Firewall test" }).click();
     await review(page);
     await expect(page.getByText(/Assumption firewall: 3 AI claims rejected/)).toBeVisible();
@@ -93,6 +95,7 @@ test.describe("Spec Sense end to end", () => {
 
   test("drafts survive a reload", async ({ page }) => {
     await page.goto("/");
+    await page.getByText(/More examples/).click();
     await page.getByRole("button", { name: /Saree shop/ }).click();
     await review(page);
     await page.reload();
