@@ -379,17 +379,17 @@ export default function BriefReadyApp() {
             title={<>Paste your client&apos;s message</>}
             description="Spec Sense shows what the client said clearly, what is vague and what is missing, and writes the questions to send back, before you quote a price."
           />
-          <ol className="mt-3 grid gap-2 text-sm sm:grid-cols-3" aria-label="How it works">
+          <ol className="mt-3 grid gap-1.5 text-sm sm:grid-cols-3 sm:gap-2" aria-label="How it works">
             {[
               ["1", "Paste the message", "A single message or a whole WhatsApp chat."],
               ["2", "See what's missing", "Clear, vague or never said, with the client's exact words."],
               ["3", "Send the questions", "Copy the brief and the questions for your client."],
             ].map(([n, t, d]) => (
-              <li key={n} className="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-slate-200">
+              <li key={n} className="flex items-center gap-2.5 rounded-xl sm:items-start bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-slate-200">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-600 text-xs font-bold text-white">{n}</span>
                 <span>
                   <span className="block font-semibold text-slate-900">{t}</span>
-                  <span className="block text-xs text-slate-600">{d}</span>
+                  <span className="hidden text-xs text-slate-600 sm:block">{d}</span>
                 </span>
               </li>
             ))}

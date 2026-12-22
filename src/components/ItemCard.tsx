@@ -64,7 +64,20 @@ export function ItemCard({
         ) : (
           <h4 className="text-sm font-semibold text-slate-900">{item.title}</h4>
         )}
-        <StatusPill status={item.status} />
+        <span className="flex shrink-0 items-center gap-1">
+          <StatusPill status={item.status} />
+          {!editing && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onDelete(); }}
+              title="Remove this item"
+              aria-label="Remove this item"
+              className="grid h-6 w-6 place-items-center rounded-md text-xs text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+            >
+              ✕
+            </button>
+          )}
+        </span>
       </div>
 
       {editing ? (
@@ -153,7 +166,6 @@ export function ItemCard({
                 ＋ Default
               </Button>
             )}
-            <Button size="sm" variant="danger" onClick={onDelete} title="Remove this item" aria-label="Remove this item">✕</Button>
           </>
         )}
       </div>
