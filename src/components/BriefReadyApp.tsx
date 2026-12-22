@@ -15,6 +15,7 @@ import { SAMPLES } from "@/lib/samples";
 import { buildDemo } from "@/lib/demo";
 import { TOUR, Tour } from "./Tour";
 import { AnswerLinkPanel } from "./AnswerLinkPanel";
+import { quoteVerdict } from "@/lib/engine/verdict";
 import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draft } from "@/lib/storage";
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
@@ -258,6 +259,7 @@ export default function BriefReadyApp() {
   // ---------- Dashboard numbers ----------
   const decisions = analysis ? analysis.stats.confirmed + analysis.stats.unclear + analysis.stats.missing : 0;
   const readiness = analysis && decisions ? { pct: Math.round((analysis.stats.confirmed / decisions) * 100), confirmed: analysis.stats.confirmed, total: decisions } : null;
+  const verdict = analysis && !analysis.notRequest ? quoteVerdict(analysis, s.assumptions) : null;
   const openConflicts = analysis?.conflicts?.filter((c) => !c.resolved && c.kind !== "changed").length ?? 0;
   const pendingAssumptions = s.assumptions.filter((a) => a.status === "pending").length;
   const modeLabel = aiReady === null ? "Checking AI…" : aiReady ? "AI + code verification" : "Offline rule engine";
@@ -540,6 +542,25 @@ export default function BriefReadyApp() {
         {/* ---------- Step 2: review ---------- */}
         {analysis && s.result && (
           <div ref={reviewRef} id="step-review" className="scroll-mt-20 space-y-4" aria-live="polite">
+            {verdict && (
+              <div
+                role="status"
+                aria-label="Quote verdict"
+                className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-3 ring-1 ${
+                  verdict.level === "ready"
+                    ? "bg-emerald-50 text-emerald-950 ring-emerald-200"
+                    : verdict.level === "almost"
+                      ? "bg-amber-50 text-amber-950 ring-amber-200"
+                      : "bg-rose-50 text-rose-950 ring-rose-200"
+                }`}
+              >
+                <span className="text-lg" aria-hidden>
+                  {verdict.level === "ready" ? "🟢" : verdict.level === "almost" ? "🟡" : "🔴"}
+                </span>
+                <p className="font-semibold">{verdict.label}</p>
+                <p className="text-sm opacity-90">{verdict.detail}</p>
+              </div>
+            )}
             {!analysis.notRequest && <StatCards stats={stats} />}
             <Card className="p-4">
               <div className="flex flex-wrap items-end gap-2">
