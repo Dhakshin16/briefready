@@ -149,6 +149,13 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
 
 export type MessageLang = "en" | "hi" | "ta";
 
+/** The client message (and answer page) default to the client's own style: Hinglish for Hinglish, Tanglish for Tanglish. */
+export function messageLangFor(l: { label: string; hi: number; ta: number }): MessageLang {
+  if (/^(?:Tanglish|Tamil)/.test(l.label)) return "ta";
+  if (/^(?:Hinglish|Hindi)/.test(l.label)) return "hi";
+  return "en";
+}
+
 const COPY: Record<MessageLang, { hi: (what: string) => string; ask: string; assume: string; reply: string; thanks: string }> = {
   en: {
     hi: (w) => `Hi! Thanks for reaching out about the ${w}.`,

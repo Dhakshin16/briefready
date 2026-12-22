@@ -7,7 +7,7 @@ import type { Redaction } from "@/lib/engine/redact";
 import { finalize } from "@/lib/engine/analyze";
 import { PROJECT_TYPES } from "@/lib/engine/checklists";
 import { makeAssumption } from "@/lib/engine/assumptions";
-import { briefMarkdown, clientMessage, deliverablesChecklist, type MessageLang } from "@/lib/engine/brief";
+import { briefMarkdown, clientMessage, deliverablesChecklist, messageLangFor, type MessageLang } from "@/lib/engine/brief";
 import { reconcile, type ReconcileChange } from "@/lib/engine/reconcile";
 import { uid } from "@/lib/engine/text";
 import { prepareInput, privacyScan, runPipeline } from "@/lib/pipeline";
@@ -171,6 +171,7 @@ export default function BriefReadyApp() {
       update({
         result: r,
         analyzedText: s.text,
+        msgLang: messageLangFor(r.analysis.language),
         assumptions: [],
         briefEdited: false,
         msgEdited: false,

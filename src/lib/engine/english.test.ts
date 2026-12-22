@@ -36,3 +36,13 @@ describe("English is a first-class language (21 Dec)", () => {
     expect(buildDemo("does-not-exist").text).toBe(text("en"));
   });
 });
+
+describe("client message language follows the client", () => {
+  it("Hinglish and Tanglish requests get a Hinglish or Tanglish message; English stays English", async () => {
+    const { messageLangFor } = await import("./brief");
+    expect(messageLangFor(analyzeRules(text("hinglish")).language)).toBe("hi");
+    expect(messageLangFor(analyzeRules(text("tanglish")).language)).toBe("ta");
+    expect(messageLangFor(analyzeRules(text("en")).language)).toBe("en");
+    expect(buildDemo("hinglish", { stage: "review" }).msgLang).toBe("hi");
+  });
+});

@@ -20,6 +20,9 @@ Spec Sense separates what the client actually said (**Confirmed**) from vague wo
 | No AI available | Breaks | **Deterministic engine** still produces the full review |
 | Input | One clean message | **Whole WhatsApp chat exports** (Android and iPhone): only the client's own words count as evidence, the freelancer's messages and everyone's names never reach the AI, and a later message (“Actually 8 pages bana do”, 14 Dec) replaces an earlier one (“5 pages”, 12 Dec) with both dates shown. Voice notes, images and deleted messages are flagged. |
 | Contradictions | Picks one of the two statements | **Contradiction detector** pairs both verified quotes (“5 pages” ↔ “8 pages bana do”, “login nahi chahiye” ↔ “booking history”) and asks before any price |
+| Getting answers | The freelancer chases replies | **Client answer link**: the client taps answers on their phone (page in English, Hinglish or Tanglish) and sends them on WhatsApp, already in the format Spec Sense reads back. The data travels in the link's `#` part, which never reaches a server. |
+| Is it ready? | A percentage | **“Ready to quote?” verdict** that names exactly which price-changing decisions are still open |
+| After the deal | Nothing | **Scope-creep check**: paste a later message (“Actually 8 pages. Also add a blog”) and get what is *changed*, *new* or *contradicts* the agreed brief, with quotes and a polite re-quote reply. Works in Hinglish and Tanglish (“Login bhi chahiye ab”). |
 
 ## Try it
 
@@ -31,6 +34,8 @@ Spec Sense separates what the client actually said (**Confirmed**) from vague wo
 6. Turn on **Firewall test** to plant fake AI claims and watch the quote check reject them.
 7. Click *WhatsApp chat (3 days)* (or open `?demo=chat-en&stage=review`; Hinglish version: `?demo=chat`): the freelancer's messages are greyed out, the page count change is shown as a timeline, and the voice note is flagged; type or dictate what the voice note says and it is added as the client's words, marked 🎤 transcribed. Switch “The client is” to the other person to re-read the chat from their side.
 8. Click the *Contradictions · English* sample (or open `?demo=conflicts-en&stage=review`; Hinglish version: `?demo=conflicts`) and reply `1. 8 pages` / `2. Add login` to settle them.
+9. In **Client message**, use **Client answer link → Preview as client** to answer as the client would on a phone.
+10. In **Step 5 · Later messages**, press **Try a sample follow-up** to see scope creep caught against the agreed brief.
 
 ## Architecture
 
@@ -68,8 +73,8 @@ npm test                     # unit tests + BriefBench
 
 ## Tests
 
-* `npm test`: 66 unit tests and 9 BriefBench checks (Vitest).
-* `npm run test:e2e`: 10 browser tests (Playwright, Microsoft Edge), including the guided tour and Save as PDF.
+* `npm test`: 83 unit tests and 9 BriefBench checks (Vitest).
+* `npm run test:e2e`: 23 browser tests (Playwright, Microsoft Edge), including the guided tour, Save as PDF, the client answer link on a phone, the scope-creep check, and an axe WCAG 2.1 AA accessibility scan of 8 screens.
 * `npm run test:e2e`: builds the app and drives it in Microsoft Edge with Playwright: the full review → assumptions → client message → reply flow, privacy redaction, the AI firewall, contradictions, a WhatsApp chat with a transcribed voice note, drafts surviving a reload, and the 390 px mobile layout.
 * A study kit for 5 freelancers is in [`docs/USER_STUDY.md`](docs/USER_STUDY.md) (not yet run).
 
