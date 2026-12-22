@@ -398,14 +398,14 @@ export default function BriefReadyApp() {
             { name: "Hinglish & Tanglish", list: SAMPLES.filter((x) => x.tag === "Hinglish" || x.tag === "Tanglish") },
           ].map((group) => (
           <div key={group.name} className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 w-full text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:w-auto">{group.name}</span>
+            <span className="mr-1 w-full text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:w-auto">{group.name}</span>
             {group.list.map((x) => (
               <button
                 key={x.id}
                 onClick={() => update({ text: x.text, allowValues: [], extraPrivate: [], chatClient: undefined })}
                 className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
               >
-                {x.label} <span className="text-slate-400">· {x.tag}</span>
+                {x.label} <span className="text-slate-500">· {x.tag}</span>
               </button>
             ))}
           </div>
@@ -420,7 +420,7 @@ export default function BriefReadyApp() {
                 rows={7}
                 maxLength={20000}
                 placeholder="e.g. Build a modern website quickly"
-                className="w-full resize-y rounded-xl border border-slate-300 bg-white p-3.5 text-[15px] leading-relaxed text-slate-900 shadow-inner placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="w-full resize-y rounded-xl border border-slate-300 bg-white p-3.5 text-[15px] leading-relaxed text-slate-900 shadow-inner placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <Button variant="primary" onClick={analyze} disabled={busy || s.text.trim().length < 3}>
@@ -439,7 +439,7 @@ export default function BriefReadyApp() {
                     ))}
                   </select>
                 </label>
-                <span className="text-xs text-slate-400">{s.text.length}/20000</span>
+                <span className="text-xs text-slate-500">{s.text.length}/20000</span>
               </div>
               {prepared.chat && prepared.parsed && (
                 <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-950">
@@ -571,9 +571,9 @@ export default function BriefReadyApp() {
                   〰 {analysis.stats.vague} vague term{analysis.stats.vague === 1 ? "" : "s"}
                 </span>
                 <span className="ml-auto flex flex-wrap gap-2 text-xs text-slate-500">
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5">{analysis.projectTypeLabel}</span>
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5">{analysis.language.label}</span>
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">{analysis.projectTypeLabel}</span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">{analysis.language.label}</span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">
                     {analysis.mode === "ai" ? `AI (${analysis.model}) + code check` : "Offline rules"} · {s.result.ms} ms
                   </span>
                 </span>
@@ -606,18 +606,18 @@ export default function BriefReadyApp() {
                 <Card className="p-4" id="original-text">
                   <h3 className="text-sm font-semibold text-slate-900">{analysis.chat ? "Original chat" : "Original request"}</h3>
                   <p className="mb-2 text-xs text-slate-500">
-                    <span className="rounded bg-emerald-100 px-1">green</span> = confirmed evidence,{" "}
-                    <span className="rounded bg-amber-100 px-1">amber</span> = unclear,{" "}
+                    <span className="rounded bg-emerald-100 px-1 text-emerald-900">green</span> = confirmed evidence,{" "}
+                    <span className="rounded bg-amber-100 px-1 text-amber-900">amber</span> = unclear,{" "}
                     <span className="underline decoration-rose-500 decoration-wavy">wavy</span> = vague term,{" "}
                     <span className="rounded bg-slate-800 px-1 text-white">🔒</span> = hidden from AI
                     {analysis.chat && (
                       <>
-                        , <span className="text-slate-400">grey</span> = not {analysis.chat.client}&apos;s words (never evidence)
+                        , <span className="text-slate-500">grey</span> = not {analysis.chat.client}&apos;s words (never evidence)
                       </>
                     )}
                     . Click a highlight to find its item.
                   </p>
-                  <div className="max-h-[50vh] overflow-auto rounded-lg bg-slate-50 p-3">
+                  <div tabIndex={0} role="region" aria-label={analysis.chat ? "Original chat with highlights" : "Original request with highlights"} className="max-h-[50vh] overflow-auto rounded-lg bg-slate-50 p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
                     <HighlightedText
                       text={s.analyzedText}
                       items={analysis.items}
@@ -637,10 +637,10 @@ export default function BriefReadyApp() {
                       <ul className="mt-1 space-y-1">
                         {analysis.vague.map((v, i) => (
                           <li key={i} className="text-xs text-slate-700">
-                            <span className={`mr-1 rounded px-1.5 py-0.5 font-semibold ${v.resolved ? "bg-slate-100 text-slate-500 line-through" : "bg-rose-50 text-rose-800"}`}>
+                            <span className={`mr-1 rounded px-1.5 py-0.5 font-semibold ${v.resolved ? "bg-slate-100 text-slate-600 line-through" : "bg-rose-50 text-rose-800"}`}>
                               {v.term}
                             </span>
-                            {v.lang !== "en" && <span className="mr-1 text-[10px] uppercase text-slate-400">{v.lang === "hi" ? "Hinglish" : "Tanglish"}</span>}
+                            {v.lang !== "en" && <span className="mr-1 text-[10px] uppercase text-slate-500">{v.lang === "hi" ? "Hinglish" : "Tanglish"}</span>}
                             {v.resolved ? "Settled by a date in the same sentence." : v.why}
                           </li>
                         ))}
@@ -665,7 +665,7 @@ export default function BriefReadyApp() {
                         <StatusPill status={st} count={list.length} />
                         <h3 className="text-sm font-medium text-slate-700">{heading}</h3>
                       </div>
-                      {list.length === 0 && <p className="text-sm text-slate-400">None.</p>}
+                      {list.length === 0 && <p className="text-sm text-slate-500">None.</p>}
                       <div className="grid gap-2.5 xl:grid-cols-2">
                         {list.map((it) => (
                           <div id={`item-${it.id}`} key={it.id} className="scroll-mt-24">
@@ -935,7 +935,7 @@ export default function BriefReadyApp() {
                 <ol className="mt-4 space-y-2">
                   {analysis.questions.map((q, n) => (
                     <li key={q.id} className="flex gap-3 rounded-xl border border-slate-200 p-3">
-                      <span className="mt-0.5 text-sm font-bold text-slate-400">{n + 1}</span>
+                      <span className="mt-0.5 text-sm font-bold text-slate-500">{n + 1}</span>
                       <div className="flex-1">
                         <p className="text-sm text-slate-900">{q.text}</p>
                         {q.options && <p className="mt-0.5 text-xs text-slate-500">Options: {q.options.join(" · ")}</p>}
@@ -1046,7 +1046,7 @@ export default function BriefReadyApp() {
             setTimeout(() => (document.querySelector("[aria-label='Client request']") as HTMLTextAreaElement | null)?.focus(), 400);
           }}
         />}
-      <footer className="mx-auto max-w-[1400px] px-4 pb-8 pt-2 text-xs text-slate-500 lg:px-8">
+      <footer className="mx-auto max-w-[1400px] px-4 pb-8 pt-2 text-xs text-slate-600 lg:px-8">
         Spec Sense — built by Dhakshin N (team IntelliBuild) for CodeUnited India 2026 (problem statement: BriefReady – Project Brief Review). Drafts are stored only in your browser. A draft brief is a starting point for a conversation with your client, not a contract.
       </footer>
     </div>

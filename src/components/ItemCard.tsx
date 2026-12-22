@@ -82,7 +82,7 @@ export function ItemCard({
       {ev && (
         <div className="mt-2 rounded-lg bg-slate-50 px-2.5 py-2">
           <p className="text-sm text-slate-800">
-            <span aria-hidden className="mr-1 text-slate-400">❝</span>
+            <span aria-hidden className="mr-1 text-slate-500">❝</span>
             <span className={ev.verified ? "" : "line-through decoration-rose-400"}>{ev.quote}</span>
           </p>
           {item.gloss && <p className="mt-0.5 text-xs text-slate-500">English gloss: {item.gloss}</p>}
@@ -109,7 +109,7 @@ export function ItemCard({
       )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2" onClick={(e) => e.stopPropagation()}>
-        <span className="mr-auto text-[11px] text-slate-400">{item.edited ? "Edited by you" : ORIGIN_LABEL[item.origin]}</span>
+        <span className="mr-auto text-[11px] text-slate-500">{item.edited ? "Edited by you" : ORIGIN_LABEL[item.origin]}</span>
         {editing ? (
           <>
             <Button size="sm" variant="primary" onClick={() => { onChange({ title, detail, edited: true }); setEditing(false); }}>

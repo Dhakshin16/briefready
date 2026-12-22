@@ -48,7 +48,7 @@ export function Sidebar({
       </div>
 
       <nav className="mt-2 px-3">
-        <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Workflow</p>
+        <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Workflow</p>
         <ol className="space-y-1">
           {steps.map((s, i) => (
             <li key={s.id}>
@@ -66,7 +66,7 @@ export function Sidebar({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">{s.label}</span>
-                  <span className="block text-[11px] leading-snug text-slate-500">{s.hint}</span>
+                  <span className="block text-[11px] leading-snug text-slate-400">{s.hint}</span>
                 </span>
               </button>
             </li>
@@ -76,7 +76,7 @@ export function Sidebar({
 
       {readiness && (
         <div className="mx-4 mt-6 rounded-xl bg-white/[0.05] p-4 ring-1 ring-white/10">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Brief readiness</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Brief readiness</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-white">{readiness.pct}%</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-700" aria-hidden>
             <div className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-emerald-400 transition-all" style={{ width: `${readiness.pct}%` }} />
@@ -87,7 +87,7 @@ export function Sidebar({
         </div>
       )}
 
-      <div className="mt-auto space-y-3 px-5 py-5 text-[11px] text-slate-500">
+      <div className="mt-auto space-y-3 px-5 py-5 text-[11px] text-slate-400">
         <Link href="/how-it-works" prefetch={staticExport ? false : undefined} className="block text-sm text-slate-300 hover:text-white">
           How it works →
         </Link>

@@ -137,7 +137,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
 export function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; disabled?: boolean }) {
   const id = useId();
   return (
-    <label className={`flex items-start gap-2.5 text-sm ${disabled ? "opacity-60" : "cursor-pointer"}`}>
+    <label className={`flex items-start gap-2.5 text-sm ${disabled ? "" : "cursor-pointer"}`}>
       <button
         type="button"
         role="switch"
@@ -146,16 +146,16 @@ export function Toggle({ checked, onChange, label, hint, disabled }: { checked: 
         aria-describedby={hint ? `${id}-h` : undefined}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-indigo-600" : "bg-slate-300"}`}
+        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition disabled:opacity-50 ${checked ? "bg-indigo-600" : "bg-slate-300"}`}
       >
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${checked ? "left-4.5" : "left-0.5"}`} />
       </button>
       <span>
-        <span id={`${id}-l`} className="font-medium text-slate-800">
+        <span id={`${id}-l`} className={`font-medium ${disabled ? "text-slate-500" : "text-slate-800"}`}>
           {label}
         </span>
         {hint && (
-          <span id={`${id}-h`} className="block text-xs text-slate-500">
+          <span id={`${id}-h`} className="block text-xs text-slate-600">
             {hint}
           </span>
         )}

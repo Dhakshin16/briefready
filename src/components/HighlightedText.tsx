@@ -80,7 +80,7 @@ export function HighlightedText({
         ].join(" ");
         if (!status && !v && !pii)
           return dim ? (
-            <span key={s.start} className="text-slate-400" title="Not the client's words: never used as evidence">
+            <span key={s.start} className="text-slate-500" title="Not the client's words: never used as evidence">
               {s.text}
             </span>
           ) : (
