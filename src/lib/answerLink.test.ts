@@ -21,6 +21,8 @@ describe("client answer link", () => {
     const back = decodeForm("#" + encodeForm(form));
     expect(back).toEqual(form);
     expect(back!.w).toBe("919876543210");
+    expect(decodeForm("#" + encodeForm(makeForm("Hi", [], ["x"], undefined, "ta")))!.l).toBe("ta");
+    expect(makeForm("Hi", [], ["x"]).l).toBeUndefined();
   });
 
   it("rejects damaged or foreign links instead of crashing", () => {

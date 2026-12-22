@@ -167,7 +167,7 @@ test.describe("client answer link", () => {
     await client.getByLabel(/^1\./).fill("5 pages");
     await client.getByRole("group", { name: "Assumption A1" }).getByRole("button", { name: /That's fine/ }).click();
     await client.getByRole("group", { name: "Assumption A2" }).getByRole("button", { name: /Change it/ }).click();
-    await client.getByLabel("What should A2 be instead?").fill("I will buy the domain myself");
+    await client.getByLabel("A2: What should it be instead?").fill("I will buy the domain myself");
     const reply = await client.getByLabel("Your reply").innerText();
     expect(reply).toContain("1. 5 pages");
     expect(reply).toContain("A1 ok");
@@ -180,6 +180,17 @@ test.describe("client answer link", () => {
     await page.getByRole("button", { name: "Update the brief from this reply" }).click();
     await expect(page.getByText(/Approved by client/).first()).toBeVisible();
     await expect(page.locator("body")).toContainText("A2 no, I will buy the domain myself");
+  });
+
+  test("the answer page speaks the client message's language", async ({ page, context }) => {
+    await page.goto("/?demo=hinglish&stage=review");
+    await page.getByRole("tab", { name: "Client message" }).click();
+    await page.getByRole("tab", { name: "Hinglish" }).click();
+    const link = await page.locator("section[aria-labelledby='answer-link-h']").getByRole("link", { name: /Preview as client/ }).getAttribute("href");
+    const client = await context.newPage();
+    await client.goto(link!);
+    await expect(client.getByRole("heading", { level: 1 })).toHaveText("Price batane se pehle kuch chhote sawaal");
+    await expect(client.getByText("WhatsApp pe bhejiye")).toBeVisible();
   });
 
   test("a cut-off link shows a friendly message", async ({ page }) => {

@@ -12,6 +12,8 @@ export interface AnswerForm {
   a: string[];
   /** Freelancer's WhatsApp number (digits only), optional. */
   w?: string;
+  /** Language of the page's own words: English, Hinglish or Tanglish (matches the client message). */
+  l?: "en" | "hi" | "ta";
 }
 
 export interface Answers {
@@ -47,6 +49,7 @@ export function makeForm(
   questions: { text: string; options: string[] }[],
   assumptions: string[],
   whatsapp?: string,
+  lang: "en" | "hi" | "ta" = "en",
 ): AnswerForm {
   const digits = (whatsapp ?? "").replace(/\D/g, "");
   return {
@@ -55,6 +58,7 @@ export function makeForm(
     q: questions.map((x) => ({ t: scrub(x.text), o: x.options.map(scrub).slice(0, 6) })),
     a: assumptions.map(scrub),
     ...(digits.length >= 10 ? { w: digits.length === 10 ? `91${digits}` : digits } : {}),
+    ...(lang !== "en" ? { l: lang } : {}),
   };
 }
 
@@ -95,3 +99,52 @@ export function replyText(form: AnswerForm, ans: Answers): string {
 export function whatsappUrl(text: string, number?: string): string {
   return `https://wa.me/${number ?? ""}?text=${encodeURIComponent(text)}`;
 }
+
+/** The answer page's own words in the client's language. Replies stay in the "1. … / A1 ok" format either way. */
+export const PAGE_TEXT = {
+  en: {
+    title: "A few quick questions before the price",
+    intro: "Answer what you can. Skip anything you're not sure about. It takes about a minute.",
+    type: "Or type your answer",
+    assume: "Unless you say otherwise, I'll go with:",
+    ok: "That's fine",
+    change: "Change it",
+    instead: "What should it be instead?",
+    privacy: "Your answers are not saved anywhere. They only go into the WhatsApp message you choose to send.",
+    answered: (a: number, t: number) => `${a} of ${t} answered`,
+    reply: "your reply:",
+    send: "Send on WhatsApp",
+    copy: "Copy",
+    copied: "Copied",
+  },
+  hi: {
+    title: "Price batane se pehle kuch chhote sawaal",
+    intro: "Jo pata ho woh bata dijiye, baaki skip kar sakte hain. Bas ek minute lagega.",
+    type: "Ya apna jawab likhiye",
+    assume: "Aap kuch alag nahi bolte toh main yeh maan ke chalunga:",
+    ok: "Theek hai",
+    change: "Badalna hai",
+    instead: "Iski jagah kya chahiye?",
+    privacy: "Aapke jawab kahin save nahi hote. Woh sirf us WhatsApp message mein jaate hain jo aap bhejte hain.",
+    answered: (a: number, t: number) => `${t} mein se ${a} ka jawab diya`,
+    reply: "aapka reply:",
+    send: "WhatsApp pe bhejiye",
+    copy: "Copy",
+    copied: "Copy ho gaya",
+  },
+  ta: {
+    title: "Price solradhuku munnadi konjam kelvigal",
+    intro: "Theriyadhadhu ellam skip pannalaam. Oru nimisham dhaan aagum.",
+    type: "Illa unga badhil type pannunga",
+    assume: "Neenga vera edhuvum sollalana, idha vechu start pannuren:",
+    ok: "Sari",
+    change: "Maathanum",
+    instead: "Idhukku badhila enna venum?",
+    privacy: "Unga badhilgal enga-yum save aagadhu. Neenga anuppura WhatsApp message-la mattum dhaan pogum.",
+    answered: (a: number, t: number) => `${t}-la ${a} ku badhil sonneenga`,
+    reply: "unga reply:",
+    send: "WhatsApp-la anuppunga",
+    copy: "Copy",
+    copied: "Copy aachu",
+  },
+} as const;
