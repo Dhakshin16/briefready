@@ -178,7 +178,15 @@ export function clientMessage(
   assumptions: Assumption[],
   lang: MessageLang = "en",
   maxQuestions = 5,
-): { text: string; questionOrder: string[]; assumptionOrder: string[] } {
+): {
+  text: string;
+  questionOrder: string[];
+  assumptionOrder: string[];
+  /** The same questions and assumptions as structured data, in the same order (for the client answer link). */
+  greeting: string;
+  questions: { text: string; options: string[] }[];
+  assumptionTexts: string[];
+} {
   const type = getProjectType(a.projectType);
   const c = COPY[lang];
   const pending = assumptions.filter((x) => x.status === "pending");
@@ -215,5 +223,8 @@ export function clientMessage(
     text: out.join("\n"),
     questionOrder: qs.map((q) => q.slot ?? q.itemId ?? ""),
     assumptionOrder: pending.map((x) => x.id),
+    greeting: out[0],
+    questions: qs.map((q) => ({ text: q.text, options: q.options ?? [] })),
+    assumptionTexts: pending.map((x) => x.text),
   };
 }

@@ -14,6 +14,7 @@ import { prepareInput, privacyScan, runPipeline } from "@/lib/pipeline";
 import { SAMPLES } from "@/lib/samples";
 import { buildDemo } from "@/lib/demo";
 import { TOUR, Tour } from "./Tour";
+import { AnswerLinkPanel } from "./AnswerLinkPanel";
 import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draft } from "@/lib/storage";
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
@@ -871,6 +872,7 @@ export default function BriefReadyApp() {
                         <Button variant="ghost" onClick={() => update({ msgEdited: false })}>↺ Regenerate</Button>
                       )}
                     </div>
+                    <AnswerLinkPanel greeting={autoMsg.greeting} questions={autoMsg.questions} assumptions={autoMsg.assumptionTexts} />
                   </div>
                   <div className="space-y-4 rounded-xl bg-slate-50 p-3">
                     <div>

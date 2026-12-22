@@ -147,3 +147,43 @@ test.describe("judge tour and PDF", () => {
     expect(printed).not.toContain("Paste the client");
   });
 });
+
+test.describe("client answer link", () => {
+  test("freelancer makes a link, the client answers on a phone, and the reply updates the brief", async ({ page, context }) => {
+    await page.goto("/?demo=en&stage=review");
+    await page.getByRole("button", { name: /Suggest safe defaults/ }).click();
+    await page.getByRole("tab", { name: "Client message" }).click();
+    const panel = page.locator("section[aria-labelledby='answer-link-h']");
+    await expect(panel).toBeVisible();
+    await panel.getByLabel(/Your WhatsApp number/).fill("98765 43210");
+    const link = await panel.getByRole("link", { name: /Preview as client/ }).getAttribute("href");
+    expect(link).toMatch(/\/answer\/#f=/);
+    expect(link).not.toContain("98765%2043210");
+
+    const client = await context.newPage();
+    await client.setViewportSize({ width: 390, height: 844 });
+    await client.goto(link!);
+    await expect(client.getByRole("heading", { name: /A few quick questions/ })).toBeVisible();
+    await client.getByLabel(/^1\./).fill("5 pages");
+    await client.getByRole("group", { name: "Assumption A1" }).getByRole("button", { name: /That's fine/ }).click();
+    await client.getByRole("group", { name: "Assumption A2" }).getByRole("button", { name: /Change it/ }).click();
+    await client.getByLabel("What should A2 be instead?").fill("I will buy the domain myself");
+    const reply = await client.getByLabel("Your reply").innerText();
+    expect(reply).toContain("1. 5 pages");
+    expect(reply).toContain("A1 ok");
+    expect(reply).toContain("A2 no, I will buy the domain myself");
+    const wa = await client.getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href");
+    expect(wa).toMatch(/^https:\/\/wa\.me\/919876543210\?text=1\.%205%20pages/);
+    await client.close();
+
+    await page.getByLabel("Client reply").fill(reply);
+    await page.getByRole("button", { name: "Update the brief from this reply" }).click();
+    await expect(page.getByText(/Approved by client/).first()).toBeVisible();
+    await expect(page.locator("body")).toContainText("A2 no, I will buy the domain myself");
+  });
+
+  test("a cut-off link shows a friendly message", async ({ page }) => {
+    await page.goto("/answer/#f=abc");
+    await expect(page.getByRole("heading", { name: "This link is incomplete" })).toBeVisible();
+  });
+});
