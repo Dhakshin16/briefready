@@ -62,16 +62,29 @@ export function checkScope(baseline: Analysis, baseText: string, later: string, 
         if (i.status === "confirmed") findings.push({ kind: "answered", title: i.title, quote });
       } else if (!open) findings.push({ kind: "new", title: i.title, quote });
       else findings.push({ kind: "new", title: i.title, quote, was: "covered by an approved assumption" });
+    } else if (before.excluded && !i.excluded) {
+      // "Login nahi chahiye" … later "Login bhi chahiye ab": the client changed their mind.
+      findings.push({ kind: "changed", title: `${i.title}: excluded before, wanted now`, quote, was: before.evidence?.quote });
+    } else if (!before.excluded && i.excluded) {
+      findings.push({ kind: "changed", title: `${i.title}: wanted before, removed now`, quote, was: before.evidence?.quote });
     } else if (i.status === "confirmed" && before.status !== "confirmed") {
-      findings.push({ kind: "answered", title: i.title, quote, was: before.evidence?.quote });
+      // "around 200 products" … "100 more products": a different number is a change, not just an answer.
+      const nums = (t?: string) => (t?.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/,/g, "")).join("|");
+      const changedNumber = nums(before.evidence?.quote) && nums(quote) && nums(before.evidence?.quote) !== nums(quote);
+      findings.push({ kind: changedNumber ? "changed" : "answered", title: i.title, quote, was: before.evidence?.quote });
     }
   }
 
   // Project type changed or a whole new deliverable appeared (e.g. "also make an app").
   const own = analyzeRules(later);
   if (own.projectType !== baseline.projectType && own.projectType !== "generic" && !baseline.extraTypes?.includes(own.projectType)) {
-    const d = own.items.find((i) => i.category === "deliverable" && mentioned(i));
-    if (d && !findings.some((f) => f.quote === d.evidence!.quote)) findings.unshift({ kind: "new", title: d.title, quote: d.evidence!.quote });
+    const d = own.items.find((i) => i.category === "deliverable" && mentioned(i)) ?? own.items.find(mentioned);
+    if (d) {
+      const q = d.evidence!.quote;
+      // A whole new deliverable outranks the smaller findings from the same sentence.
+      for (let k = findings.length - 1; k >= 0; k--) if (findings[k].quote === q) findings.splice(k, 1);
+      findings.unshift({ kind: "new", title: `New deliverable: ${own.projectTypeLabel}`, quote: q });
+    }
   }
 
   const order = { contradicts: 0, changed: 1, new: 2, answered: 3 };

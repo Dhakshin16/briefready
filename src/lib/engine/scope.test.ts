@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { analyzeRules } from "./analyze";
 import { checkScope } from "./scope";
+import { SAMPLES } from "../samples";
 
 const BASE = "I need a 5 page website for my gym: Home, Classes, Trainers, Pricing, Contact. No login needed. Budget is 20k. Deadline 20 Jan. We will give the photos.";
 const base = analyzeRules(BASE);
 const run = (later: string) => checkScope(base, BASE, later);
+const runF = (later: string) => run(later).findings;
 
 describe("scope-creep check", () => {
   it("reports each sentence once, most serious first", () => {
@@ -34,5 +36,28 @@ describe("scope-creep check", () => {
     const r = run("Thanks, the 5 pages are fine. Budget is 20k.");
     expect(r.findings.filter((f) => f.kind !== "answered")).toHaveLength(0);
     expect(r.reply).toMatch(/stay the same/);
+  });
+});
+
+describe("scope-creep check in Hinglish and Tanglish", () => {
+  const sample = (id: string) => {
+    const t = SAMPLES.find((x) => x.id === id)!.text;
+    return (later: string) => checkScope(analyzeRules(t), t, later).findings;
+  };
+  it("a feature the client excluded and now wants is a change", () => {
+    const f = sample("conflicts");
+    expect(f("Login bhi chahiye ab")[0]).toMatchObject({ kind: "changed", was: "Login nahi chahiye" });
+    expect(f("Admin panel bhi bana do")[0]).toMatchObject({ kind: "changed", was: "Admin panel nahi chahiye" });
+    expect(runF("Now we need a login for members")[0]?.kind ?? "none").toBe("changed");
+  });
+  it("Hinglish additions and agreement", () => {
+    const f = sample("hinglish");
+    expect(f("aur ek blog bhi add karo")[0]).toMatchObject({ kind: "new", title: "Blog / articles" });
+    expect(f("Theek hai, sab same rahega")).toHaveLength(0);
+  });
+  it("Tanglish: a new app and a different product count", () => {
+    const f = sample("tanglish");
+    expect(f("App um venum Android la")[0]).toMatchObject({ kind: "new", title: "New deliverable: Mobile app" });
+    expect(f("Inoru 100 products add pannanum")[0]).toMatchObject({ kind: "changed", was: "around 200 products" });
   });
 });
