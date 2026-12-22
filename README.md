@@ -5,7 +5,7 @@
 **Paste one vague client request — get a verified draft brief.**
 Built by **Dhakshin N** (team **IntelliBuild**, Amrita Vishwa Vidyapeetham, Coimbatore) for CodeUnited India 2026, Round 2.
 
-**60-second tour:** https://dhakshin16.github.io/briefready/?tour=1 · **Demo video (75 s):** [docs/SpecSense_Demo.mp4](docs/SpecSense_Demo.mp4) · **Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser) · **Worked example:** https://dhakshin16.github.io/briefready/?demo=en · **Round 2 report (PDF):** [docs/BriefReady_Round2_Report.pdf](docs/BriefReady_Round2_Report.pdf)
+**60-second tour:** https://dhakshin16.github.io/briefready/?tour=1 · **Demo video (84 s):** [docs/SpecSense_Demo.mp4](docs/SpecSense_Demo.mp4) · **Live demo:** https://dhakshin16.github.io/briefready/ (no sign-in; runs the offline engine fully in your browser) · **Worked example:** https://dhakshin16.github.io/briefready/?demo=en · **Round 2 report (PDF):** [docs/BriefReady_Round2_Report.pdf](docs/BriefReady_Round2_Report.pdf)
 
 Spec Sense separates what the client actually said (**Confirmed**) from vague wording (**Unclear**) and decisions nobody mentioned (**Missing**). Every confirmed point carries the client's exact words, checked by code. It then writes an editable brief, a deliverables checklist and a prioritised message to the client, and updates everything when the client replies.
 
