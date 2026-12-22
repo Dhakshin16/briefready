@@ -77,7 +77,7 @@ export function ScopeCheck({ analysis, baseText, assumptions }: { analysis: Anal
             <label className="text-sm font-semibold text-slate-800" htmlFor="scope-reply">
               Suggested reply
             </label>
-            <textarea id="scope-reply" readOnly value={report.reply} rows={9} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm" />
+            <textarea id="scope-reply" readOnly value={report.reply} rows={Math.min(16, report.reply.split("\n").length + 4)} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm" />
             <div className="mt-2 flex gap-2">
               <CopyButton getText={() => report.reply} label="Copy reply" size="sm" />
               <a
