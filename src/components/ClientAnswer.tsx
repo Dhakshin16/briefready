@@ -24,7 +24,16 @@ export function ClientAnswer() {
   const answered = ans.q.filter((x) => x.trim()).length + ans.a.filter((x) => x.ok !== null).length;
   const total = form ? form.q.length + form.a.length : 0;
 
-  if (form === undefined) return <main className="min-h-screen bg-slate-50" />;
+  if (form === undefined)
+    return (
+      <main className="min-h-screen bg-slate-50">
+        <div className="mx-auto max-w-lg px-4 pt-6">
+          <p className="text-sm text-slate-500">&nbsp;</p>
+          <h1 className="mt-1 text-2xl font-semibold text-slate-900">A few quick questions before the price</h1>
+          <p className="mt-2 text-sm text-slate-600">Loading your questions…</p>
+        </div>
+      </main>
+    );
   if (form === null)
     return (
       <main className="mx-auto max-w-lg px-5 py-16 text-center">
