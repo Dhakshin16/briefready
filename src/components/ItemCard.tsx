@@ -120,11 +120,9 @@ export function ItemCard({
       )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2" onClick={(e) => e.stopPropagation()}>
-        <span className="mr-auto text-[11px] text-slate-500">
-          {item.edited ? "Edited by you" : item.origin === "rules" || item.origin === "checklist" ? "" : ORIGIN_LABEL[item.origin]}
-        </span>
         {editing ? (
           <>
+            <span className="mr-auto text-[11px] text-slate-500">Editing</span>
             <Button size="sm" variant="primary" onClick={() => { onChange({ title, detail, edited: true }); setEditing(false); }}>
               Save
             </Button>
@@ -134,24 +132,28 @@ export function ItemCard({
           </>
         ) : (
           <>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} title="Edit this item">✎ Edit</Button>
-            {item.status !== "confirmed" && !hasAssumption && (
-              <Button size="sm" variant="ghost" onClick={onAssume} title="Suggest a default the client only has to approve">
-                ＋ Propose a default
-              </Button>
-            )}
             <label className="sr-only" htmlFor={`mv-${item.id}`}>Change status</label>
             <select
               id={`mv-${item.id}`}
               value={item.status}
               onChange={(e) => move(e.target.value as Status)}
+              title="Move this item"
               className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700"
             >
               <option value="confirmed">Confirmed</option>
               <option value="unclear">Unclear</option>
               <option value="missing">Missing</option>
             </select>
-            <Button size="sm" variant="danger" onClick={onDelete} title="Remove this item">✕</Button>
+            <span className="mr-auto truncate pl-1 text-[11px] text-slate-500">
+              {item.edited ? "Edited by you" : item.origin === "rules" || item.origin === "checklist" ? "" : ORIGIN_LABEL[item.origin]}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} title="Edit this item">✎ Edit</Button>
+            {item.status !== "confirmed" && !hasAssumption && (
+              <Button size="sm" variant="ghost" onClick={onAssume} title="Suggest a default the client only has to approve">
+                ＋ Default
+              </Button>
+            )}
+            <Button size="sm" variant="danger" onClick={onDelete} title="Remove this item" aria-label="Remove this item">✕</Button>
           </>
         )}
       </div>

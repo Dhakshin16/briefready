@@ -749,7 +749,7 @@ export default function BriefReadyApp() {
               </div>
               {s.assumptions.length === 0 ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-slate-500">None yet. Click “＋ Propose a default” on any unclear or missing item, or</p>
+                  <p className="text-sm text-slate-500">None yet. Click “＋ Default” on any unclear or missing item, or</p>
                   <Button
                     size="sm"
                     onClick={() =>
