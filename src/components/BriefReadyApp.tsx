@@ -13,6 +13,7 @@ import { uid } from "@/lib/engine/text";
 import { prepareInput, privacyScan, runPipeline } from "@/lib/pipeline";
 import { SAMPLES } from "@/lib/samples";
 import { buildDemo } from "@/lib/demo";
+import { TOUR, Tour } from "./Tour";
 import { deleteDraft, listDrafts, loadCurrent, saveCurrent, saveDraft, type Draft } from "@/lib/storage";
 import { Button, Card, CopyButton, StatusPill, Tabs, Toggle } from "./ui";
 import { HighlightedText } from "./HighlightedText";
@@ -89,6 +90,12 @@ export default function BriefReadyApp() {
   const [showDrafts, setShowDrafts] = useState(false);
   const [newItem, setNewItem] = useState("");
   const reviewRef = useRef<HTMLDivElement>(null);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const goTour = useCallback((n: number) => {
+    const t = TOUR[n];
+    setS({ ...EMPTY, ...buildDemo(t.demo, { stage: t.stage ?? null, firewall: Boolean(t.firewall) }) });
+    setTourStep(n);
+  }, []);
 
   const update = useCallback((patch: Partial<Snapshot>) => setS((p) => ({ ...p, ...patch })), []);
 
@@ -97,9 +104,12 @@ export default function BriefReadyApp() {
     const qs = new URLSearchParams(window.location.search);
     const demo = qs.get("demo");
     const cur = loadCurrent<Snapshot>();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage / demo link
-    if (demo) setS({ ...EMPTY, ...buildDemo(demo, { stage: qs.get("stage"), firewall: qs.get("firewall") === "1" }) });
+    const tour = qs.get("tour") === "1" ? TOUR[0] : null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage / demo link / tour link
+    if (tour) setS({ ...EMPTY, ...buildDemo(tour.demo, { stage: tour.stage ?? null, firewall: Boolean(tour.firewall) }) });
+    else if (demo) setS({ ...EMPTY, ...buildDemo(demo, { stage: qs.get("stage"), firewall: qs.get("firewall") === "1" }) });
     else if (cur) setS({ ...EMPTY, ...cur });
+    if (tour) setTourStep(0);
     setDrafts(listDrafts<Snapshot>());
     setLoaded(true);
     // The static GitHub Pages build has no server route: don't ask it (avoids a 404 in the console).
@@ -370,6 +380,13 @@ export default function BriefReadyApp() {
                 See a fully worked example →
               </button>
             </p>
+            <button
+              type="button"
+              onClick={() => goTour(0)}
+              className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 sm:w-auto"
+            >
+              ▶ Take the 60-second tour
+            </button>
           </div>
           {[
             { name: "Examples", list: SAMPLES.filter((x) => x.tag !== "Hinglish" && x.tag !== "Tanglish") },
@@ -541,7 +558,7 @@ export default function BriefReadyApp() {
                 <p key={w} className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{w}</p>
               ))}
               {!!analysis.firewall?.length && (
-                <details className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900 ring-1 ring-rose-200" open>
+                <details id="firewall-log" className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900 ring-1 ring-rose-200" open>
                   <summary className="cursor-pointer font-semibold">
                     Assumption firewall: {analysis.firewall.length} AI claim{analysis.firewall.length > 1 ? "s" : ""} rejected because the quoted words are not in the request
                   </summary>
@@ -562,7 +579,7 @@ export default function BriefReadyApp() {
             <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               {/* Original text with evidence */}
               <div className="lg:sticky lg:top-20 lg:self-start">
-                <Card className="p-4">
+                <Card className="p-4" id="original-text">
                   <h3 className="text-sm font-semibold text-slate-900">{analysis.chat ? "Original chat" : "Original request"}</h3>
                   <p className="mb-2 text-xs text-slate-500">
                     <span className="rounded bg-emerald-100 px-1">green</span> = confirmed evidence,{" "}
@@ -771,6 +788,15 @@ export default function BriefReadyApp() {
                       >
                         ⤓ Download .md
                       </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setBriefView("preview");
+                          setTimeout(printBrief, 60);
+                        }}
+                      >
+                        ⎙ Save as PDF
+                      </Button>
                     </span>
                   </div>
                   {briefView === "edit" ? (
@@ -782,7 +808,7 @@ export default function BriefReadyApp() {
                       aria-label="Edit brief"
                     />
                   ) : (
-                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                    <div id="brief-print" className="rounded-xl border border-slate-200 bg-white p-5">
                       <Markdown source={briefText} />
                     </div>
                   )}
@@ -981,9 +1007,48 @@ export default function BriefReadyApp() {
           </div>
         )}
       </main>
+      {tourStep !== null && <Tour
+          step={tourStep}
+          onStep={goTour}
+          onClose={() => setTourStep(null)}
+          onFinish={() => {
+            setTourStep(null);
+            setS(EMPTY);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            setTimeout(() => (document.querySelector("[aria-label='Client request']") as HTMLTextAreaElement | null)?.focus(), 400);
+          }}
+        />}
       <footer className="mx-auto max-w-[1400px] px-4 pb-8 pt-2 text-xs text-slate-500 lg:px-8">
         Spec Sense — built by Dhakshin N (team IntelliBuild) for CodeUnited India 2026 (problem statement: BriefReady – Project Brief Review). Drafts are stored only in your browser. A draft brief is a starting point for a conversation with your client, not a contract.
       </footer>
     </div>
   );
+}
+
+/** Print only the brief (the browser's print dialog offers "Save as PDF"), from a hidden frame so the rest of the page adds no blank pages. */
+function printBrief() {
+  const el = document.getElementById("brief-print");
+  if (!el) return;
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+    .map((n) => n.outerHTML)
+    .join("");
+  doc.open();
+  doc.write(
+    `<!doctype html><html><head><meta charset="utf-8"><title>Project brief</title>${styles}` +
+      `<style>@page{margin:16mm}body{background:#fff}#brief-print{border:0!important;padding:0!important}</style></head>` +
+      `<body>${el.outerHTML}<p style="margin-top:24px;font:11px system-ui;color:#64748b">Made with Spec Sense · every confirmed item quotes the client's own words.</p></body></html>`,
+  );
+  doc.close();
+  const go = () => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 1000);
+  };
+  // Wait for the stylesheets to load in the frame.
+  setTimeout(go, 300);
 }

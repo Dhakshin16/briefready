@@ -99,3 +99,51 @@ test.describe("Spec Sense end to end", () => {
     await expect(page.getByRole("heading", { name: /Review/ }).first()).toBeVisible();
   });
 });
+
+test.describe("judge tour and PDF", () => {
+  test("the 60-second tour walks through the 5 standout features and ends on an empty request", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Take the 60-second tour/ }).click();
+    const tour = page.getByRole("dialog");
+    const titles = [/Contradictions/, /WhatsApp chat/, /Hinglish and Tanglish/, /cannot invent facts/, /reply settles it/];
+    const targets = ["section[aria-labelledby='conflicts-h']", "section[aria-labelledby='changes-h']", "#original-text", "#firewall-log", "#step-reply"];
+    for (let i = 0; i < titles.length; i++) {
+      await expect(tour.getByRole("heading")).toHaveText(titles[i]);
+      await expect(page.locator(targets[i])).toBeVisible();
+      if (i < titles.length - 1) await tour.getByRole("button", { name: /Next/ }).click();
+    }
+    await tour.getByRole("button", { name: "Try your own request" }).click();
+    await expect(tour).toBeHidden();
+    await expect(page.getByLabel("Client request")).toHaveValue("");
+  });
+
+  test("?tour=1 opens the tour directly, and Escape closes it", async ({ page }) => {
+    await page.goto("/?tour=1");
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(/Contradictions/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+
+  test("Save as PDF prints only the brief", async ({ page }) => {
+    await page.goto("/?demo=en");
+    await page.evaluate(() => {
+      const w = window as unknown as { __printed: string | null };
+      w.__printed = null;
+      const orig = document.createElement.bind(document);
+      document.createElement = ((t: string, o?: ElementCreationOptions) => {
+        const el = orig(t, o);
+        if (t === "iframe")
+          setTimeout(() => {
+            const f = el as HTMLIFrameElement;
+            f.contentWindow!.print = () => { w.__printed = f.contentDocument!.body.innerText; };
+          }, 0);
+        return el;
+      }) as typeof document.createElement;
+    });
+    await page.getByRole("button", { name: /Save as PDF/ }).click();
+    const printed = await page.waitForFunction(() => (window as unknown as { __printed: string | null }).__printed).then((h) => h.jsonValue());
+    expect(printed).toContain("Website project brief");
+    expect(printed).toContain("Confirmed requirements");
+    expect(printed).not.toContain("Paste the client");
+  });
+});
