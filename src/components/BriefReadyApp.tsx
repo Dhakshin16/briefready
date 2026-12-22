@@ -876,7 +876,6 @@ export default function BriefReadyApp() {
                 <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_260px]">
                   <div>
                     <textarea
-                      aria-label="Message to client"
                       value={msgText}
                       onChange={(e) => update({ msgText: e.target.value, msgEdited: true })}
                       rows={18}

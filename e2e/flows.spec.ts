@@ -185,7 +185,7 @@ test.describe("client answer link", () => {
   test("a Hinglish request still gets an English message and answer page", async ({ page, context }) => {
     await page.goto("/?demo=hinglish&stage=review");
     await page.getByRole("tab", { name: "Client message" }).click();
-    await expect(page.getByLabel("Message to client")).toHaveValue(/^Hi! Thanks for reaching out/);
+    await expect(page.getByRole("textbox", { name: "Client message" })).toHaveValue(/^Hi! Thanks for reaching out/);
     const link = await page.locator("section[aria-labelledby='answer-link-h']").getByRole("link", { name: /Preview as client/ }).getAttribute("href");
     const client = await context.newPage();
     await client.goto(link!);
