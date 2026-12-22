@@ -73,7 +73,7 @@ npm test                     # unit tests + BriefBench
 
 ## Tests
 
-* `npm test`: 83 unit tests and 9 BriefBench checks (Vitest).
+* `npm test`: 85 unit tests and 10 BriefBench checks (Vitest).
 * `npm run test:e2e`: 23 browser tests (Playwright, Microsoft Edge), including the guided tour, Save as PDF, the client answer link on a phone, the scope-creep check, and an axe WCAG 2.1 AA accessibility scan of 8 screens.
 * `npm run test:e2e`: builds the app and drives it in Microsoft Edge with Playwright: the full review → assumptions → client message → reply flow, privacy redaction, the AI firewall, contradictions, a WhatsApp chat with a transcribed voice note, drafts surviving a reload, and the 390 px mobile layout.
 * A study kit for 5 freelancers is in [`docs/USER_STUDY.md`](docs/USER_STUDY.md) (not yet run).
