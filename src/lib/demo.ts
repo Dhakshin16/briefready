@@ -3,7 +3,7 @@
 
 import { analyzeRules } from "@/lib/engine/analyze";
 import { makeAssumption } from "@/lib/engine/assumptions";
-import { clientMessage, messageLangFor } from "@/lib/engine/brief";
+import { clientMessage } from "@/lib/engine/brief";
 import { reconcile } from "@/lib/engine/reconcile";
 import { mergeAi } from "@/lib/engine/merge";
 import { plantedFakes, prepareInput, privacyScan } from "@/lib/pipeline";
@@ -25,7 +25,7 @@ export function buildDemo(sampleId: string, opts: { stage?: string | null; firew
       text,
       analyzedText: text,
       result: { analysis: first, redaction, ms: Math.round(performance.now() - t0) },
-      msgLang: messageLangFor(first.language),
+      msgLang: "en" as const,
       assumptions: [],
       reply: "",
       changes: [],
@@ -55,7 +55,7 @@ export function buildDemo(sampleId: string, opts: { stage?: string | null; firew
     text,
     analyzedText: text,
     result: { analysis: r.analysis, redaction, ms: Math.round(performance.now() - t0) },
-    msgLang: messageLangFor(first.language),
+    msgLang: "en" as const,
     assumptions: r.assumptions,
     reply,
     changes: r.changes,

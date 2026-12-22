@@ -175,7 +175,7 @@ describe("assumption register + reconciliation", () => {
   it("supports Hinglish blanket approval", () => {
     const a = analyzeRules("Build a modern website quickly");
     const asm = [makeAssumption(byTitle(a, "revisions"))];
-    const msg = clientMessage(a, asm, "hi");
+    const msg = clientMessage(a, asm);
     const r = reconcile(a, asm, "Baaki sab theek hai", msg.questionOrder, msg.assumptionOrder);
     expect(r.assumptions[0].status).toBe("approved");
   });
@@ -309,7 +309,7 @@ describe("bugs found in end-to-end testing (20 Dec)", () => {
   it("reads assumption approvals written mid-line in a WhatsApp reply", () => {
     const a = analyzeRules("Need a modern website for my shop jaldi");
     const asm = [makeAssumption(byTitle(a, "hosting")), makeAssumption(byTitle(a, "acceptance")), makeAssumption(byTitle(a, "revisions"))];
-    const msg = clientMessage(a, asm, "hi");
+    const msg = clientMessage(a, asm);
     const reply = "Home, About, Menu, Contact - 4 pages. Budget 15000 hai. 20 Jan tak chahiye. A1 ok. A3 nahi, 3 rounds chahiye. Photos main bhej dunga.";
     const r = reconcile(a, asm, reply, msg.questionOrder, msg.assumptionOrder);
     expect(r.assumptions.map((x) => x.status)).toEqual(["approved", "pending", "rejected"]);

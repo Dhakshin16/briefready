@@ -9,9 +9,7 @@ export function AnswerLinkPanel({
   greeting,
   questions,
   assumptions,
-  lang = "en",
 }: {
-  lang?: "en" | "hi" | "ta";
   greeting: string;
   questions: { text: string; options: string[] }[];
   assumptions: string[];
@@ -20,8 +18,8 @@ export function AnswerLinkPanel({
   const link = useMemo(() => {
     if (typeof window === "undefined") return "";
     const base = new URL("answer/", window.location.origin + window.location.pathname.replace(/[^/]*$/, ""));
-    return `${base.href}#${encodeForm(makeForm(greeting, questions, assumptions, num, lang))}`;
-  }, [greeting, questions, assumptions, num, lang]);
+    return `${base.href}#${encodeForm(makeForm(greeting, questions, assumptions, num))}`;
+  }, [greeting, questions, assumptions, num]);
   const invite = `${greeting}\nCould you answer a few quick questions before I share the price? It takes about a minute:\n${link}`;
 
   if (!questions.length && !assumptions.length) return null;
@@ -65,7 +63,7 @@ export function AnswerLinkPanel({
         </a>
       </div>
       <p className="mt-2 text-[11px] text-slate-500">
-        Page language follows the message language ({lang === "hi" ? "Hinglish" : lang === "ta" ? "Tanglish" : "English"}). {questions.length} question{questions.length === 1 ? "" : "s"} and {assumptions.length} assumption{assumptions.length === 1 ? "" : "s"}, same order as the message above. Phone numbers and emails are removed from the link.
+        {questions.length} question{questions.length === 1 ? "" : "s"} and {assumptions.length} assumption{assumptions.length === 1 ? "" : "s"}, same order as the message above. Phone numbers and emails are removed from the link.
       </p>
     </section>
   );

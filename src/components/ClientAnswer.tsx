@@ -42,7 +42,7 @@ export function ClientAnswer() {
       </main>
     );
 
-  const T = PAGE_TEXT[form.l ?? "en"];
+  const T = PAGE_TEXT.en;
   const setQ = (i: number, v: string) => setAns((p) => ({ ...p, q: p.q.map((x, k) => (k === i ? v : x)) }));
   const setA = (i: number, patch: Partial<Answers["a"][number]>) =>
     setAns((p) => ({ ...p, a: p.a.map((x, k) => (k === i ? { ...x, ...patch } : x)) }));

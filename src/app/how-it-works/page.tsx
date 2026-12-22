@@ -12,7 +12,7 @@ const steps = [
   ["Checklist", "Each project type (website, store, app, branding, video, dashboard) has the decisions it needs. A decision with no evidence is Missing — the AI can never mark something Missing."],
   ["Review & edit", "Highlights show exactly which words support each item. Edit, re-classify, delete or add items."],
   ["Assume", "Turn an open point into an assumption. It stays “awaiting approval” — never shown as agreed."],
-  ["Brief, checklist, message", "The brief uses only Confirmed items and writes “To be confirmed” elsewhere. The client message asks the highest-impact questions first, in English, Hinglish or Tanglish framing."],
+  ["Brief, checklist, message", "The brief uses only Confirmed items and writes “To be confirmed” elsewhere. The client message asks the highest-impact questions first, in plain English."],
   ["Reconcile", "Paste the client's reply. Answers (“1. 5 pages”) and approvals (“A2 ok”, “baaki sab theek hai”) move to Confirmed only with a verified quote from the reply."],
 ];
 

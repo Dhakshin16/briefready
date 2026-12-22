@@ -147,14 +147,7 @@ export function briefMarkdown(a: Analysis, assumptions: Assumption[], opts: Brie
   return out.join("\n");
 }
 
-export type MessageLang = "en" | "hi" | "ta";
-
-/** The client message (and answer page) default to the client's own style: Hinglish for Hinglish, Tanglish for Tanglish. */
-export function messageLangFor(l: { label: string; hi: number; ta: number }): MessageLang {
-  if (/^(?:Tanglish|Tamil)/.test(l.label)) return "ta";
-  if (/^(?:Hinglish|Hindi)/.test(l.label)) return "hi";
-  return "en";
-}
+export type MessageLang = "en";
 
 const COPY: Record<MessageLang, { hi: (what: string) => string; ask: string; assume: string; reply: string; thanks: string }> = {
   en: {
@@ -163,20 +156,6 @@ const COPY: Record<MessageLang, { hi: (what: string) => string; ask: string; ass
     assume: "To save time, I'll go ahead with these unless you say otherwise:",
     reply: "You can reply in short, like:",
     thanks: "Thank you!",
-  },
-  hi: {
-    hi: (w) => `Namaste! ${w} ke baare mein message karne ke liye thank you.`,
-    ask: "Price aur timeline batane se pehle, please yeh kuch cheezein confirm kar dijiye:",
-    assume: "Time bachane ke liye, agar aap kuch alag nahi bolte toh main yeh maan ke chalunga:",
-    reply: "Aap short mein aise reply kar sakte hain:",
-    thanks: "Dhanyavaad!",
-  },
-  ta: {
-    hi: (w) => `Vanakkam! ${w} pathi message pannathuku nandri.`,
-    ask: "Price, timeline solradhuku munnadi, konjam details confirm pannunga:",
-    assume: "Neenga vera edhuvum sollalana, idha vechu start pannuren:",
-    reply: "Ippadi short-ah reply pannalaam:",
-    thanks: "Nandri!",
   },
 };
 

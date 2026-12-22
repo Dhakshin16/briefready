@@ -20,7 +20,7 @@ Spec Sense separates what the client actually said (**Confirmed**) from vague wo
 | No AI available | Breaks | **Deterministic engine** still produces the full review |
 | Input | One clean message | **Whole WhatsApp chat exports** (Android and iPhone): only the client's own words count as evidence, the freelancer's messages and everyone's names never reach the AI, and a later message (“Actually 8 pages bana do”, 14 Dec) replaces an earlier one (“5 pages”, 12 Dec) with both dates shown. Voice notes, images and deleted messages are flagged. |
 | Contradictions | Picks one of the two statements | **Contradiction detector** pairs both verified quotes (“5 pages” ↔ “8 pages bana do”, “login nahi chahiye” ↔ “booking history”) and asks before any price |
-| Getting answers | The freelancer chases replies | **Client answer link**: the client taps answers on their phone (page in English, Hinglish or Tanglish) and sends them on WhatsApp, already in the format Spec Sense reads back. The data travels in the link's `#` part, which never reaches a server. |
+| Getting answers | The freelancer chases replies | **Client answer link**: the client taps answers on their phone (page in plain English) and sends them on WhatsApp, already in the format Spec Sense reads back. The data travels in the link's `#` part, which never reaches a server. |
 | Is it ready? | A percentage | **“Ready to quote?” verdict** that names exactly which price-changing decisions are still open |
 | After the deal | Nothing | **Scope-creep check**: paste a later message (“Actually 8 pages. Also add a blog”) and get what is *changed*, *new* or *contradicts* the agreed brief, with quotes and a polite re-quote reply. Works in Hinglish and Tanglish (“Login bhi chahiye ab”). |
 

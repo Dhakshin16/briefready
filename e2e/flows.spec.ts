@@ -182,15 +182,15 @@ test.describe("client answer link", () => {
     await expect(page.locator("body")).toContainText("A2 no, I will buy the domain myself");
   });
 
-  test("the answer page speaks the client message's language", async ({ page, context }) => {
+  test("a Hinglish request still gets an English message and answer page", async ({ page, context }) => {
     await page.goto("/?demo=hinglish&stage=review");
     await page.getByRole("tab", { name: "Client message" }).click();
-    await page.getByRole("tab", { name: "Hinglish" }).click();
+    await expect(page.getByLabel("Message to client")).toHaveValue(/^Hi! Thanks for reaching out/);
     const link = await page.locator("section[aria-labelledby='answer-link-h']").getByRole("link", { name: /Preview as client/ }).getAttribute("href");
     const client = await context.newPage();
     await client.goto(link!);
-    await expect(client.getByRole("heading", { level: 1 })).toHaveText("Price batane se pehle kuch chhote sawaal");
-    await expect(client.getByText("WhatsApp pe bhejiye")).toBeVisible();
+    await expect(client.getByRole("heading", { level: 1 })).toHaveText("A few quick questions before the price");
+    await expect(client.getByText("Send on WhatsApp")).toBeVisible();
   });
 
   test("a cut-off link shows a friendly message", async ({ page }) => {

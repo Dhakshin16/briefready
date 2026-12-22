@@ -7,7 +7,7 @@ import type { Redaction } from "@/lib/engine/redact";
 import { finalize } from "@/lib/engine/analyze";
 import { PROJECT_TYPES } from "@/lib/engine/checklists";
 import { makeAssumption } from "@/lib/engine/assumptions";
-import { briefMarkdown, clientMessage, deliverablesChecklist, messageLangFor, type MessageLang } from "@/lib/engine/brief";
+import { briefMarkdown, clientMessage, deliverablesChecklist, type MessageLang } from "@/lib/engine/brief";
 import { reconcile, type ReconcileChange } from "@/lib/engine/reconcile";
 import { uid } from "@/lib/engine/text";
 import { prepareInput, privacyScan, runPipeline } from "@/lib/pipeline";
@@ -111,7 +111,7 @@ export default function BriefReadyApp() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage / demo link / tour link
     if (tour) setS({ ...EMPTY, ...buildDemo(tour.demo, { stage: tour.stage ?? null, firewall: Boolean(tour.firewall) }) });
     else if (demo) setS({ ...EMPTY, ...buildDemo(demo, { stage: qs.get("stage"), firewall: qs.get("firewall") === "1" }) });
-    else if (cur) setS({ ...EMPTY, ...cur });
+    else if (cur) setS({ ...EMPTY, ...cur, msgLang: "en" });
     if (tour) setTourStep(0);
     setDrafts(listDrafts<Snapshot>());
     setLoaded(true);
@@ -171,7 +171,7 @@ export default function BriefReadyApp() {
       update({
         result: r,
         analyzedText: s.text,
-        msgLang: messageLangFor(r.analysis.language),
+        msgLang: "en",
         assumptions: [],
         briefEdited: false,
         msgEdited: false,
@@ -344,7 +344,7 @@ export default function BriefReadyApp() {
                         <button
                           className="min-w-0 flex-1 text-left"
                           onClick={() => {
-                            setS({ ...EMPTY, ...d.snapshot });
+                            setS({ ...EMPTY, ...d.snapshot, msgLang: "en" });
                             setShowDrafts(false);
                           }}
                         >
@@ -896,24 +896,9 @@ export default function BriefReadyApp() {
                         <Button variant="ghost" onClick={() => update({ msgEdited: false })}>↺ Regenerate</Button>
                       )}
                     </div>
-                    <AnswerLinkPanel lang={s.msgLang} greeting={autoMsg.greeting} questions={autoMsg.questions} assumptions={autoMsg.assumptionTexts} />
+                    <AnswerLinkPanel greeting={autoMsg.greeting} questions={autoMsg.questions} assumptions={autoMsg.assumptionTexts} />
                   </div>
                   <div className="space-y-4 rounded-xl bg-slate-50 p-3">
-                    <div>
-                      <p className="text-sm font-medium text-slate-800">Message language</p>
-                      <div className="mt-1">
-                        <Tabs
-                          tabs={[
-                            { id: "en", label: "English" },
-                            { id: "hi", label: "Hinglish" },
-                            { id: "ta", label: "Tanglish" },
-                          ]}
-                          value={s.msgLang}
-                          onChange={(v) => update({ msgLang: v as MessageLang, msgEdited: false })}
-                        />
-                      </div>
-                      <p className="mt-1 text-xs text-slate-500">Greeting and framing match the client&apos;s style; questions stay in simple English.</p>
-                    </div>
                     <label className="block text-sm font-medium text-slate-800">
                       Questions to ask: {s.msgCount}
                       <input

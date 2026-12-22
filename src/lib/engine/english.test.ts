@@ -1,3 +1,4 @@
+import { clientMessage } from "./brief";
 import { describe, expect, it } from "vitest";
 import { analyzeRules } from "./analyze";
 import { SAMPLES } from "../samples";
@@ -37,12 +38,15 @@ describe("English is a first-class language (21 Dec)", () => {
   });
 });
 
-describe("client message language follows the client", () => {
-  it("Hinglish and Tanglish requests get a Hinglish or Tanglish message; English stays English", async () => {
-    const { messageLangFor } = await import("./brief");
-    expect(messageLangFor(analyzeRules(text("hinglish")).language)).toBe("hi");
-    expect(messageLangFor(analyzeRules(text("tanglish")).language)).toBe("ta");
-    expect(messageLangFor(analyzeRules(text("en")).language)).toBe("en");
-    expect(buildDemo("hinglish", { stage: "review" }).msgLang).toBe("hi");
+describe("everything the app writes is English", () => {
+  it("Hinglish and Tanglish requests still get an English client message, quoting the client's own words", () => {
+    for (const id of ["hinglish", "tanglish"]) {
+      const d = buildDemo(id, { stage: "review" });
+      expect(d.msgLang).toBe("en");
+      const a = analyzeRules(text(id));
+      const m = clientMessage(a, []);
+      expect(m.text).toMatch(/^Hi! Thanks for reaching out/);
+      expect(m.text).not.toMatch(/Namaste|Vanakkam|Dhanyavaad|Nandri/);
+    }
   });
 });
