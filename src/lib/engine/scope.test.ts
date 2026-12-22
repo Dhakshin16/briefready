@@ -32,6 +32,12 @@ describe("scope-creep check", () => {
     expect(r.findings.some((f) => f.kind === "contradicts" && /login/i.test(f.title))).toBe(true);
   });
 
+  it("the same amount written differently is not a change", () => {
+    expect(run("Budget ₹20,000 is fine").findings.filter((f) => f.kind !== "answered")).toHaveLength(0);
+    expect(run("Budget 20 thousand, ok").findings.filter((f) => f.kind !== "answered")).toHaveLength(0);
+    expect(run("Can the budget be 25k?").findings[0]?.kind).toBe("changed");
+  });
+
   it("a message that fits the brief is not scope creep", () => {
     const r = run("Thanks, the 5 pages are fine. Budget is 20k.");
     expect(r.findings.filter((f) => f.kind !== "answered")).toHaveLength(0);

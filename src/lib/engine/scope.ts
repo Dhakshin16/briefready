@@ -6,6 +6,8 @@
 //   answered    — an open point of the brief is now settled (good news, not creep)
 
 import { analyzeRules } from "./analyze";
+import { analysisSlots } from "./checklists";
+import { PAYMENT_RE, PLATFORM_RE } from "./patterns";
 import type { Analysis, Assumption, ReviewItem } from "./types";
 
 export interface ScopeFinding {
@@ -32,6 +34,7 @@ export function checkScope(baseline: Analysis, baseText: string, later: string, 
   const agreed = new Map(baseline.items.filter(mentioned).map((i) => [key(i), i]));
   const approvedSlots = new Set(assumptions.filter((a) => a.status === "approved").map((a) => a.slot));
   const seen = new Set<string>();
+  const slotLabels = new Map(analysisSlots(baseline).map((x) => [x.id, x.label]));
 
   // 1. Values and exclusions: run the contradiction detector over brief + later message,
   //    and keep only conflicts with one quote on each side.
@@ -42,7 +45,8 @@ export function checkScope(baseline: Analysis, baseText: string, later: string, 
     const [first, second] = c.a.start < c.b.start ? [c.a, c.b] : [c.b, c.a];
     if (!(first.start < cut && second.start >= cut)) continue;
     if (c.kind === "value" || c.kind === "changed") {
-      findings.push({ kind: "changed", title: c.title.replace(/^Two different /i, "").replace(/^./, (x) => x.toUpperCase()), quote: second.quote, was: first.quote });
+      const label = c.slot ? slotLabels.get(c.slot) : undefined;
+      findings.push({ kind: "changed", title: label ?? c.title.replace(/^Two different /i, "").replace(/^./, (x) => x.toUpperCase()), quote: second.quote, was: first.quote });
       if (c.slot) seen.add(c.slot);
     } else if (c.kind === "exclusion") {
       findings.push({ kind: "contradicts", title: c.title, quote: second.quote, was: first.quote });
@@ -67,6 +71,9 @@ export function checkScope(baseline: Analysis, baseText: string, later: string, 
       findings.push({ kind: "changed", title: `${i.title}: excluded before, wanted now`, quote, was: before.evidence?.quote });
     } else if (!before.excluded && i.excluded) {
       findings.push({ kind: "changed", title: `${i.title}: wanted before, removed now`, quote, was: before.evidence?.quote });
+    } else if (i.status === "confirmed" && before.status === "confirmed" && differs(before.evidence?.quote, quote)) {
+      // Both stated a value and they differ: "50 products" → "100 products", "Android" → "iOS also".
+      findings.push({ kind: "changed", title: i.title, quote, was: before.evidence?.quote });
     } else if (i.status === "confirmed" && before.status !== "confirmed") {
       // "around 200 products" … "100 more products": a different number is a change, not just an answer.
       const nums = (t?: string) => (t?.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/,/g, "")).join("|");
@@ -110,4 +117,27 @@ function draftReply(f: ScopeFinding[]): string {
   });
   lines.push("", "Everything else stays as agreed. Shall I go ahead with these changes?");
   return lines.join("\n");
+}
+
+/** Two confirmed statements of one decision differ when their numbers, platforms or payment methods differ. */
+function differs(a = "", b = ""): boolean {
+  // "25k", "₹25,000" and "25 thousand" are the same number; "1.5 lakh" is 150000.
+  const nums = (t: string) =>
+    [...t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakhs?|lacs?|l)?\b/gi)]
+      .map((m) => {
+        const n = parseFloat(m[1].replace(/,/g, ""));
+        const unit = (m[2] ?? "").toLowerCase();
+        return String(Math.round(n * (unit === "k" || unit === "thousand" ? 1e3 : unit ? 1e5 : 1)));
+      })
+      .sort()
+      .join("|");
+  const words = (t: string, re: RegExp) =>
+    [...t.matchAll(new RegExp(re.source, "gi"))].map((m) => m[0].toLowerCase().replace(/\s+/g, "")).sort().join("|");
+  const na = nums(a), nb = nums(b);
+  if (na && nb && na !== nb) return true;
+  for (const re of [PLATFORM_RE, PAYMENT_RE]) {
+    const wa = words(a, re), wb = words(b, re);
+    if (wb && wa !== wb && !wa.includes(wb)) return true;
+  }
+  return false;
 }

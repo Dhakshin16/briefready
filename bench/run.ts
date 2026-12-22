@@ -10,6 +10,8 @@ import { HELDOUT } from "./heldout";
 import { STRESS } from "./stress";
 import { CONFLICT_CASES } from "./conflicts";
 import { CHAT_CASES } from "./chats";
+import { SCOPE_CASES } from "./scope";
+import { checkScope } from "../src/lib/engine/scope";
 import { prepareInput, privacyScan } from "../src/lib/pipeline";
 
 export interface BenchReport {
@@ -262,7 +264,39 @@ export function runChats(): ChatReport {
   return rep;
 }
 
-export function reportMarkdown(r: BenchReport, h?: BenchReport, st?: BenchReport, cf?: ConflictReport, ch?: ChatReport): string {
+export interface ScopeBench {
+  cases: number;
+  creepCases: number;
+  creepFound: number;
+  /** Creep cases where a flagged finding names the expected thing. */
+  aboutHit: number;
+  cleanCases: number;
+  falseAlarms: number;
+  failures: string[];
+}
+
+export function runScope(): ScopeBench {
+  const rep: ScopeBench = { cases: SCOPE_CASES.length, creepCases: 0, creepFound: 0, aboutHit: 0, cleanCases: 0, falseAlarms: 0, failures: [] };
+  for (const c of SCOPE_CASES) {
+    const creep = checkScope(analyzeRules(c.base), c.base, c.later).findings.filter((f) => f.kind !== "answered");
+    if (c.creep) {
+      rep.creepCases++;
+      if (creep.length) rep.creepFound++;
+      else rep.failures.push(`${c.id}: scope change not flagged`);
+      if (creep.some((f) => `${f.title} ${f.quote}`.includes(c.about ?? ""))) rep.aboutHit++;
+      else if (creep.length) rep.failures.push(`${c.id}: flagged, but not about “${c.about}”`);
+    } else {
+      rep.cleanCases++;
+      if (creep.length) {
+        rep.falseAlarms++;
+        rep.failures.push(`${c.id}: false alarm (${creep.map((f) => f.title).join(", ")})`);
+      }
+    }
+  }
+  return rep;
+}
+
+export function reportMarkdown(r: BenchReport, h?: BenchReport, st?: BenchReport, cf?: ConflictReport, ch?: ChatReport, sc?: ScopeBench): string {
   const p = (x: number) => `${(x * 100).toFixed(1)}%`;
   const ratio = (a: number, b: number) => (b ? p(a / b) : "—");
   const conflictRow = (name: string, x: ConflictReport["sets"]["dev"]) =>
@@ -299,6 +333,22 @@ The first 8 had no misses on their first run. The second batch of 12 (\`b2-…\`
 | Speaker names reaching the AI | **${ch.nameLeaks}** |
 
 ${ch.failures.length ? `Misses (${ch.failures.length}):\n\n${ch.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}`
+    : "";
+  const scope = sc
+    ? `
+## Scope-creep check (22 Dec)
+
+${sc.cases} later client messages against agreed requests (English, Hinglish, Tanglish; website, store, logo, app), written before their first run, with baselines that are not app samples. ${sc.cleanCases} of them change nothing and must not be flagged.
+
+First run: 13 of 16 correct, 9 of 12 changes found, 0 false alarms. All three misses had one cause: when both the agreed request and the follow-up state a value (“50 products” → “100 products”, “3 concepts” → “5 concepts”, “Android” → “iOS also”), only open points were compared. One rule was added (two stated values that differ in numbers, platforms or payment methods are a change; “25k” and “₹25,000” are the same) and the numbers below are after it.
+
+| Metric | Result |
+|---|---|
+| Scope changes flagged | ${sc.creepFound} of ${sc.creepCases} |
+| …and the finding names the right thing | ${sc.aboutHit} of ${sc.creepCases} |
+| False alarms on messages that change nothing | **${sc.falseAlarms} of ${sc.cleanCases}** |
+
+${sc.failures.length ? `Misses (${sc.failures.length}):\n\n${sc.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses after the fix. With only 16 cases, treat this as a regression suite.\n"}`
     : "";
   const stress = st
     ? `
@@ -357,5 +407,5 @@ ${r.cases} hand-labelled requests, ${p(r.codeMixedShare)} code-mixed (Hinglish/T
 | Project-type accuracy | — | ${p(r.typeAccuracy)} |
 | Median time per request (rules) | < 10 s end-to-end | ${r.medianMs.toFixed(2)} ms |
 
-${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}${stress}${conflicts}${chats}`;
+${r.failures.length ? `Remaining misses (${r.failures.length}):\n\n${r.failures.map((f) => `- ${f}`).join("\n")}\n` : "No misses.\n"}${held}${stress}${conflicts}${chats}${scope}`;
 }
